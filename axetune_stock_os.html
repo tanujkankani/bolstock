@@ -1,0 +1,3017 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AXETUNE // STOCK-OS — Holographic Inventory & POS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700;800&family=Orbitron:wght@600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'Rajdhani', 'sans-serif'],
+            rajdhani: ['Rajdhani', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#05080F',
+            panel: '#0C121D',
+            cyanGlow: '#00F5D4',
+            amberGlow: '#FFB703',
+            magentaGlow: '#FF2A85',
+            crimsonGlow: '#FF3366',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-obsidian: #05080F;
+      --cyan: #00F5D4;
+      --amber: #FFB703;
+      --magenta: #FF2A85;
+      --crimson: #FF3366;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      color: #E2E8F0;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 245, 212, 0.07) 0%, transparent 38%),
+        radial-gradient(circle at 85% 80%, rgba(255, 183, 3, 0.06) 0%, transparent 40%),
+        linear-gradient(rgba(0, 245, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 212, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* Glassmorphic HUD Panels */
+    .hud-glass {
+      background: rgba(12, 18, 29, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(0, 245, 212, 0.16);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .hud-card {
+      background: linear-gradient(145deg, rgba(16, 24, 39, 0.92), rgba(9, 14, 23, 0.96));
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hud-card:hover {
+      border-color: rgba(0, 245, 212, 0.38);
+      box-shadow: 0 10px 28px -8px rgba(0, 245, 212, 0.18);
+    }
+
+    .hud-card.in-cart {
+      border-color: rgba(0, 245, 212, 0.65);
+      box-shadow: 0 0 22px rgba(0, 245, 212, 0.18), inset 0 0 14px rgba(0, 245, 212, 0.06);
+    }
+
+    .hud-card.direct-mode-card {
+      border-color: rgba(255, 183, 3, 0.28);
+    }
+    .hud-card.direct-mode-card:hover {
+      border-color: rgba(255, 183, 3, 0.65);
+      box-shadow: 0 10px 28px -8px rgba(255, 183, 3, 0.22);
+    }
+
+    /* Split Zone Hover & Tap Flash */
+    .zone-left:active, .zone-left.flash-minus {
+      background: linear-gradient(90deg, rgba(255, 51, 102, 0.28) 0%, transparent 100%);
+    }
+    .zone-right:active, .zone-right.flash-plus {
+      background: linear-gradient(270deg, rgba(0, 245, 212, 0.28) 0%, transparent 100%);
+    }
+    .zone-right.flash-stock-plus {
+      background: linear-gradient(270deg, rgba(255, 183, 3, 0.34) 0%, transparent 100%);
+    }
+    .zone-left.flash-stock-minus {
+      background: linear-gradient(90deg, rgba(255, 42, 133, 0.34) 0%, transparent 100%);
+    }
+    .zone-right:active, .zone-right.flash-plus {
+      background: linear-gradient(270deg, rgba(0, 245, 212, 0.26) 0%, transparent 100%);
+    }
+
+    /* Floating Delta Pulse */
+    @keyframes floatDelta {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      50% { opacity: 1; transform: translate(-50%, -22px) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -42px) scale(0.95); }
+    }
+    .delta-pop {
+      animation: floatDelta 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      pointer-events: none;
+    }
+
+    /* Voice Pulse Ring */
+    @keyframes pulseMic {
+      0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.7); }
+      70% { box-shadow: 0 0 0 14px rgba(255, 51, 102, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); }
+    }
+    .mic-recording {
+      animation: pulseMic 1.3s infinite;
+      background-color: #FF3366 !important;
+      color: #fff !important;
+    }
+
+    /* Long Press Progress Bar */
+    .hold-bar {
+      transition: width 0.5s linear;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(6, 9, 15, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 245, 212, 0.5); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyanGlow selection:text-obsidian">
+
+  <!-- TOP HOLOGRAPHIC HEADER -->
+  <header class="sticky top-0 z-30 hud-glass border-b border-cyanGlow/20 px-3 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyanGlow/25 to-cyanGlow/5 border border-cyanGlow/40 flex items-center justify-center shadow-[0_0_15px_rgba(0,245,212,0.25)]">
+          <svg class="w-6 h-6 text-cyanGlow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-wider text-white">
+              AXETUNE <span class="text-cyanGlow">//</span> STOCK-OS
+            </h1>
+            <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-widest bg-cyanGlow/10 text-cyanGlow border border-cyanGlow/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyanGlow animate-ping"></span> HUD v4.5
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-mono">HYBRID RETAIL & WHOLESALE NEURAL INVENTORY • BY AXETUNE</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-obsidian/90 p-1 rounded-xl border border-slate-800 overflow-x-auto">
+        <button onclick="switchTab('pos')" id="tab-pos" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyanGlow text-obsidian shadow-[0_0_12px_rgba(0,245,212,0.4)] whitespace-nowrap">
+          COUNTER HUD
+        </button>
+        <button onclick="switchTab('stocklog')" id="tab-stocklog" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <span>STOCK LOG</span>
+          <span id="log-count-badge" class="px-1.5 py-0.2 rounded-md bg-slate-800 text-amberGlow font-mono text-[11px]">0</span>
+        </button>
+        <button onclick="switchTab('bills')" id="tab-bills" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <span>BILLS & LEDGER</span>
+          <span id="bill-count-badge" class="px-1.5 py-0.2 rounded-md bg-slate-800 text-cyanGlow font-mono text-[11px]">0</span>
+        </button>
+        <button onclick="switchTab('analytics')" id="tab-analytics" class="nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <span>ANALYTICS HUD</span>
+          <span id="alert-dot" class="w-2 h-2 rounded-full bg-amberGlow animate-pulse"></span>
+        </button>
+      </nav>
+
+      <!-- Action Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openGithubSyncModal()" id="gh-header-btn" class="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-400/40 text-xs font-mono font-bold tracking-wide transition-all flex items-center gap-1.5 shadow-[0_0_12px_rgba(99,102,241,0.2)]">
+          <span>☁️ GITHUB SYNC</span>
+          <span id="gh-status-pill" class="px-1.5 py-0.2 rounded bg-slate-900 text-[10px] text-slate-400 border border-slate-700">LOCAL ONLY</span>
+        </button>
+        <button onclick="openWaDispatchModal('FULL')" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold tracking-wide transition-all flex items-center gap-1.5 shadow-[0_0_12px_rgba(16,185,129,0.2)]">
+          <span>📲 WA DISPATCH</span>
+        </button>
+        <button onclick="openNewSkuModal()" class="px-3 py-2 rounded-xl bg-cyanGlow/15 hover:bg-cyanGlow/25 text-cyanGlow border border-cyanGlow/40 text-xs font-mono font-bold tracking-wide transition-all flex items-center gap-1.5">
+          <span>+ NEW ITEM</span>
+        </button>
+        <button onclick="resetDemoData()" title="Reset Demo Inventory" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-amberGlow border border-slate-800 transition-all">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- TOP LIVE KPI TELEMETRY STRIP -->
+    <div class="max-w-[1600px] mx-auto mt-2.5 pt-2.5 border-t border-slate-800/80 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">
+      <div class="bg-obsidian/80 border border-slate-800/90 rounded-xl px-3 py-1.5 flex items-center justify-between">
+        <span class="text-slate-400 text-[10px]">TODAY REVENUE</span>
+        <span id="top-kpi-rev" class="text-cyanGlow font-bold">₹0</span>
+      </div>
+      <div class="bg-obsidian/80 border border-slate-800/90 rounded-xl px-3 py-1.5 flex items-center justify-between">
+        <span class="text-slate-400 text-[10px]">NET PROFIT</span>
+        <span id="top-kpi-profit" class="text-amberGlow font-bold">•••• (SHIELDED)</span>
+      </div>
+      <div class="bg-obsidian/80 border border-slate-800/90 rounded-xl px-3 py-1.5 flex items-center justify-between">
+        <span class="text-slate-400 text-[10px]">INVENTORY VALUE</span>
+        <span id="top-kpi-stock" class="text-emerald-400 font-bold">₹0</span>
+      </div>
+      <div class="bg-obsidian/80 border border-slate-800/90 rounded-xl px-3 py-1.5 flex items-center justify-between">
+        <span class="text-slate-400 text-[10px]">RADAR ALERTS</span>
+        <span id="top-kpi-alerts" class="text-crimsonGlow font-bold">0 ALERTS</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- DUAL VOICE + SEARCH COMMAND BAR -->
+  <section class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 pt-4 pb-2">
+    <div class="hud-glass rounded-2xl p-3 border border-cyanGlow/25">
+      <div class="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center">
+        <!-- Voice + Search Input -->
+        <div class="relative flex-1 flex items-center">
+          <button id="mic-btn" onclick="toggleVoiceRecognition()" title="Speak Hinglish/English Command"
+            class="absolute left-2 w-9 h-9 rounded-xl bg-cyanGlow/15 hover:bg-cyanGlow/30 text-cyanGlow border border-cyanGlow/40 flex items-center justify-center transition-all z-10">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+          </button>
+          <input id="command-input" type="text"
+            placeholder="Speak/type: 'Add 2 box Trimax to bill', 'Stock minus 3 Classmate notebook', 'Restock 5 box Nataraj'..."
+            oninput="handleSearchOrCommand(this.value, false)"
+            onkeydown="if(event.key==='Enter') handleSearchOrCommand(this.value, true)"
+            class="w-full bg-obsidian/90 text-white placeholder-slate-500 pl-13 pr-24 py-2.5 rounded-xl border border-slate-800 focus:border-cyanGlow focus:outline-none font-mono text-xs sm:text-sm" />
+          <div class="absolute right-2 flex items-center gap-1">
+            <button onclick="clearCommandInput()" id="clear-cmd-btn" class="hidden px-2 py-1 text-[11px] font-mono text-slate-400 hover:text-white">CLR</button>
+            <button onclick="handleSearchOrCommand(document.getElementById('command-input').value, true)"
+              class="px-2.5 py-1.5 rounded-lg bg-cyanGlow text-obsidian font-mono font-bold text-xs hover:brightness-110 transition">
+              EXEC
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Voice Simulation Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+          <span class="text-[10px] font-mono text-slate-500 uppercase whitespace-nowrap">VOICE SIM:</span>
+          <button onclick="simulateVoice('Add 2 box Trimax to bill')" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-cyanGlow/15 text-slate-300 hover:text-cyanGlow border border-slate-800 hover:border-cyanGlow/40 font-mono text-[11px] transition">
+            🎙️ "Add 2 box Trimax to bill"
+          </button>
+          <button onclick="simulateVoice('Stock minus 3 Classmate notebook')" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-magentaGlow/15 text-slate-300 hover:text-magentaGlow border border-slate-800 hover:border-magentaGlow/40 font-mono text-[11px] transition">
+            📉 "Stock minus 3 Classmate"
+          </button>
+          <button onclick="simulateVoice('Restock 5 box Nataraj pencil')" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-amberGlow/15 text-slate-300 hover:text-amberGlow border border-slate-800 hover:border-amberGlow/40 font-mono text-[11px] transition">
+            📦 "Restock 5 box Nataraj"
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-3">
+
+    <!-- VIEW 1: POS TERMINAL & DIRECT STOCK WORKSPACE -->
+    <div id="view-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left 8 Cols: Dual-Mode Split-Zone Product Grid -->
+      <div class="lg:col-span-8 space-y-3">
+        <!-- PROMINENT DUAL-MODE SEGMENTED SWITCHER -->
+        <div id="mode-banner" class="hud-glass rounded-2xl p-2.5 border-2 border-cyanGlow/50 shadow-[0_0_24px_rgba(0,245,212,0.14)] transition-all duration-300 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div class="grid grid-cols-2 gap-1.5 bg-obsidian/95 p-1 rounded-xl border border-slate-800 shrink-0">
+            <button onclick="setInteractionMode('BILL')" id="mode-btn-bill"
+              class="px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all bg-cyanGlow text-obsidian shadow-[0_0_15px_rgba(0,245,212,0.45)] flex items-center justify-center gap-1.5">
+              <span>🧾 POS BILLING MODE</span>
+            </button>
+            <button onclick="setInteractionMode('STOCK')" id="mode-btn-stock"
+              class="px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all text-slate-400 hover:text-amberGlow flex items-center justify-center gap-1.5">
+              <span>⚡ DIRECT STOCK MODE</span>
+            </button>
+          </div>
+
+          <div id="mode-telemetry-hint" class="text-[11px] font-mono text-cyanGlow px-2 flex items-center justify-between sm:justify-end gap-3">
+            <span>◀ LEFT: -1 PC BILL</span>
+            <span>|</span>
+            <span>RIGHT: +1 PC BILL ▶</span>
+          </div>
+        </div>
+
+        <!-- Category / Filter Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto">
+            <button onclick="setFilter('ALL')" data-filter="ALL" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-cyanGlow/20 text-cyanGlow border border-cyanGlow/40">
+              ALL SKUs (<span id="count-all">0</span>)
+            </button>
+            <button onclick="setFilter('LOW')" data-filter="LOW" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-amberGlow">
+              LOW STOCK (<span id="count-low">0</span>)
+            </button>
+            <button onclick="setFilter('EXPIRY')" data-filter="EXPIRY" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-crimsonGlow">
+              EXPIRING SOON (<span id="count-exp">0</span>)
+            </button>
+          </div>
+
+          <span class="text-[11px] font-mono text-slate-400">HOLD CARD (0.5s) FOR BOXES & DETAILS</span>
+        </div>
+
+        <!-- Product Cards Grid -->
+        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 pb-28 lg:pb-6">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Right 4 Cols: Holographic Bill Cart (Sticky on Desktop, Bottom Drawer/Bar on Mobile) -->
+      <aside id="cart-panel" class="lg:col-span-4 lg:sticky lg:top-20 hud-glass rounded-2xl border border-cyanGlow/30 overflow-hidden flex flex-col">
+        <!-- Cart Header -->
+        <div class="p-4 border-b border-slate-800/90 bg-gradient-to-r from-cyanGlow/10 via-transparent to-amberGlow/5 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyanGlow animate-pulse"></span>
+              <h2 class="font-display font-bold text-base tracking-wide text-white">ACTIVE BILL HUD</h2>
+            </div>
+            <p id="next-bill-id" class="text-[11px] font-mono text-cyanGlow mt-0.5">NEXT INVOICE: #INV-1004</p>
+          </div>
+
+          <!-- Owner-Only Profit Shield Toggle -->
+          <button onclick="toggleProfitShield()" id="profit-toggle-btn"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-amberGlow/40 text-amberGlow font-mono text-[11px] flex items-center gap-1.5 hover:bg-amberGlow/10 transition"
+            title="Toggle Owner Profit Visibility">
+            <span id="profit-eye-icon">👁️‍🗨️</span>
+            <span id="profit-hud-label">MARGIN: HIDDEN</span>
+          </button>
+        </div>
+
+        <!-- Cart Line Items -->
+        <div id="cart-items-container" class="p-3.5 space-y-2.5 max-h-[340px] lg:max-h-[420px] overflow-y-auto">
+          <!-- Empty Cart Placeholder -->
+        </div>
+
+        <!-- Cart Footer / Checkout Math -->
+        <div class="p-4 bg-obsidian/90 border-t border-slate-800 space-y-3">
+          <!-- Customer Phone Input -->
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-xs text-slate-400">+91</span>
+            <input id="customer-phone" type="tel" maxlength="10" placeholder="Customer WhatsApp (Optional)"
+              class="flex-1 bg-slate-900/90 border border-slate-800 focus:border-cyanGlow rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none" />
+          </div>
+
+          <!-- Totals Breakdown -->
+          <div class="space-y-1.5 pt-1">
+            <div class="flex justify-between text-xs font-mono text-slate-400">
+              <span>TOTAL UNITS</span>
+              <span id="cart-total-units" class="text-slate-200">0 Boxes, 0 Pcs</span>
+            </div>
+            <div id="cart-profit-row" class="hidden justify-between text-xs font-mono text-amberGlow bg-amberGlow/10 px-2.5 py-1 rounded-lg border border-amberGlow/25">
+              <span>OWNER NET PROFIT</span>
+              <span id="cart-net-profit" class="font-bold">₹0</span>
+            </div>
+            <div class="flex justify-between items-baseline pt-1">
+              <span class="text-xs font-mono uppercase tracking-wider text-slate-300">PAYABLE TOTAL</span>
+              <span id="cart-grand-total" class="font-mono font-extrabold text-2xl text-cyanGlow">₹0</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-4 gap-2 pt-1">
+            <button onclick="clearCart()" class="col-span-1 py-3 rounded-xl bg-slate-900 hover:bg-crimsonGlow/20 text-slate-400 hover:text-crimsonGlow border border-slate-800 hover:border-crimsonGlow/40 font-mono text-xs font-bold transition">
+              VOID
+            </button>
+            <button onclick="generateAndLockBill()" class="col-span-3 py-3 rounded-xl bg-gradient-to-r from-cyanGlow to-emerald-400 text-obsidian font-display font-bold text-sm tracking-wide shadow-[0_0_20px_rgba(0,245,212,0.35)] hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2">
+              <span>GENERATE & LOCK BILL</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- VIEW 2: IMMUTABLE STOCK MOVEMENT AUDIT LOG -->
+    <div id="view-stocklog" class="hidden space-y-4">
+      <div class="hud-glass rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-amberGlow/30">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amberGlow animate-pulse"></span>
+            <h2 class="font-display font-bold text-lg text-white">IMMUTABLE STOCK MOVEMENT AUDIT LOG</h2>
+          </div>
+          <p class="text-xs text-slate-400 font-mono mt-0.5">Every Direct Stock tap, Box restock, Voice command, Bill deduction & Void rollback is permanently recorded.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openWaDispatchModal('LOG')" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-mono text-xs font-bold transition flex items-center gap-1.5">
+            <span>📲 SEND LOG ON WHATSAPP</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stock Log Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="setLogFilter('ALL')" data-logfilter="ALL" class="log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-amberGlow/20 text-amberGlow border border-amberGlow/40">
+          ALL CHANGES (<span id="log-cnt-all">0</span>)
+        </button>
+        <button onclick="setLogFilter('DIRECT')" data-logfilter="DIRECT" class="log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
+          DIRECT EDITS (<span id="log-cnt-direct">0</span>)
+        </button>
+        <button onclick="setLogFilter('BILL')" data-logfilter="BILL" class="log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
+          SALES / BILLS (<span id="log-cnt-bill">0</span>)
+        </button>
+        <button onclick="setLogFilter('RESTOCK')" data-logfilter="RESTOCK" class="log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white">
+          RESTOCKS (<span id="log-cnt-restock">0</span>)
+        </button>
+      </div>
+
+      <!-- Log Entries Container -->
+      <div id="stock-log-container" class="space-y-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- VIEW 3: BILLS & LEDGER (WITH SAFE IDEMPOTENT STOCK ROLLBACK) -->
+    <div id="view-bills" class="hidden space-y-4">
+      <div class="hud-glass rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-lg text-white">INVOICE LEDGER & STOCK ROLLBACK ENGINE</h2>
+          <p class="text-xs text-slate-400 font-mono">Cancelling any active invoice automatically restores exact Boxes & Loose Pieces back to live inventory.</p>
+        </div>
+        <div class="flex items-center gap-4 font-mono text-xs">
+          <div class="px-3 py-2 rounded-xl bg-obsidian border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">ACTIVE REVENUE</span>
+            <span id="ledger-total-rev" class="text-cyanGlow font-bold text-base">₹0</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-obsidian border border-slate-800">
+            <span class="text-slate-400 block text-[10px]">NET PROFIT</span>
+            <span id="ledger-total-profit" class="text-amberGlow font-bold text-base">₹0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="bills-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- VIEW 3: ANALYTICS HUD & EXPIRY / LOW-STOCK RADAR -->
+    <div id="view-analytics" class="hidden space-y-5">
+      <!-- Top KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="hud-glass rounded-2xl p-4 border-l-4 border-l-cyanGlow">
+          <span class="text-[11px] font-mono text-slate-400 uppercase">7-DAY REVENUE</span>
+          <div id="kpi-week-rev" class="font-mono font-extrabold text-2xl text-white mt-1">₹0</div>
+          <span class="text-[11px] font-mono text-cyanGlow mt-1 inline-block">▲ +14.2% vs last wk</span>
+        </div>
+        <div class="hud-glass rounded-2xl p-4 border-l-4 border-l-amberGlow">
+          <span class="text-[11px] font-mono text-slate-400 uppercase">7-DAY NET MARGIN</span>
+          <div id="kpi-week-profit" class="font-mono font-extrabold text-2xl text-amberGlow mt-1">₹0</div>
+          <span id="kpi-margin-pct" class="text-[11px] font-mono text-slate-300 mt-1 inline-block">Avg Margin: 0%</span>
+        </div>
+        <div class="hud-glass rounded-2xl p-4 border-l-4 border-l-emerald-400">
+          <span class="text-[11px] font-mono text-slate-400 uppercase">INVENTORY VALUE</span>
+          <div id="kpi-stock-val" class="font-mono font-extrabold text-2xl text-emerald-400 mt-1">₹0</div>
+          <span id="kpi-total-skus" class="text-[11px] font-mono text-slate-400 mt-1 inline-block">0 Active SKUs</span>
+        </div>
+        <div class="hud-glass rounded-2xl p-4 border-l-4 border-l-crimsonGlow">
+          <span class="text-[11px] font-mono text-slate-400 uppercase">RADAR ALERTS</span>
+          <div id="kpi-alerts-count" class="font-mono font-extrabold text-2xl text-crimsonGlow mt-1">0</div>
+          <span class="text-[11px] font-mono text-slate-400 mt-1 inline-block">Low Stock / Expiry</span>
+        </div>
+      </div>
+
+      <!-- Charts & Radar Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Weekly Revenue vs Profit Canvas Chart -->
+        <div class="lg:col-span-7 hud-glass rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-display font-bold text-base text-white">WEEKLY REVENUE VS. NET PROFIT</h3>
+              <p class="text-xs font-mono text-slate-400">Live telemetry synced with generated & cancelled bills</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1.5 text-cyanGlow"><span class="w-2.5 h-2.5 rounded-sm bg-cyanGlow"></span> Revenue</span>
+              <span class="flex items-center gap-1.5 text-amberGlow"><span class="w-2.5 h-2.5 rounded-sm bg-amberGlow"></span> Profit</span>
+            </div>
+          </div>
+          <div class="relative w-full h-64">
+            <canvas id="weekly-chart" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Expiry & Low-Stock Radar -->
+        <div class="lg:col-span-5 hud-glass rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-display font-bold text-base text-crimsonGlow flex items-center gap-2">
+                <span>📡 EXPIRY & LOW-STOCK RADAR</span>
+              </h3>
+              <p class="text-xs font-mono text-slate-400">1-tap WhatsApp alert & supplier dispatch</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openWaDispatchModal('ALERT')" class="px-2.5 py-1.5 rounded-xl bg-amberGlow/20 hover:bg-amberGlow/30 text-amberGlow border border-amberGlow/40 font-mono text-[11px] font-bold transition">
+                📲 WA ALERT
+              </button>
+              <button onclick="sendBulkSupplierOrder()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold transition">
+                ORDER ALL
+              </button>
+            </div>
+          </div>
+          <div id="radar-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- SLIDE-UP / MODAL DRAWER: PRODUCT BOX & DETAILS INSPECTOR -->
+  <div id="product-drawer-backdrop" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeProductDrawer()">
+    <div class="hud-glass w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-cyanGlow/40 p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-[0_0_50px_rgba(0,245,212,0.2)]">
+      <!-- Drawer Header -->
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-3">
+          <div id="drawer-icon" class="w-12 h-12 rounded-2xl bg-slate-900 border border-cyanGlow/30 flex items-center justify-center text-2xl overflow-hidden"></div>
+          <div>
+            <span id="drawer-sku-id" class="text-[10px] font-mono text-cyanGlow uppercase tracking-widest">SKU-101</span>
+            <h3 id="drawer-title" class="font-display font-bold text-lg text-white">Product Name</h3>
+            <p id="drawer-stock-summary" class="text-xs font-mono text-amberGlow">Current Stock: 0 Boxes + 0 Pcs</p>
+          </div>
+        </div>
+        <button onclick="closeProductDrawer()" class="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- 1. Quick Box Actions for Active Customer Bill -->
+      <div class="bg-obsidian/90 rounded-2xl p-3.5 border border-cyanGlow/25 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono font-bold text-cyanGlow uppercase">1. ADD / REMOVE BOXES IN ACTIVE BILL</span>
+          <span id="drawer-box-price-tag" class="text-xs font-mono text-slate-300">₹0 / Box</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="adjustDrawerCartBoxes(-1)" class="py-2.5 rounded-xl bg-crimsonGlow/15 hover:bg-crimsonGlow/25 text-crimsonGlow border border-crimsonGlow/40 font-mono font-bold text-xs">
+            -1 BOX BILL
+          </button>
+          <button onclick="adjustDrawerCartBoxes(1)" class="py-2.5 rounded-xl bg-cyanGlow/20 hover:bg-cyanGlow/30 text-cyanGlow border border-cyanGlow/50 font-mono font-bold text-xs">
+            +1 BOX BILL
+          </button>
+          <button onclick="adjustDrawerCartBoxes(5)" class="py-2.5 rounded-xl bg-cyanGlow/20 hover:bg-cyanGlow/30 text-cyanGlow border border-cyanGlow/50 font-mono font-bold text-xs">
+            +5 BOX BILL
+          </button>
+        </div>
+        <p id="drawer-in-cart-status" class="text-[11px] font-mono text-slate-400 text-center">Currently in bill: 0 Boxes + 0 Pcs</p>
+      </div>
+
+      <!-- 2. Direct Shelf Stock Box Adjustment (No Bill) -->
+      <div class="bg-obsidian/90 rounded-2xl p-3.5 border border-amberGlow/30 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono font-bold text-amberGlow uppercase">2. DIRECT SHELF STOCK (± BOXES, NO BILL)</span>
+          <span class="text-[10px] font-mono text-slate-400">AUTO-LOGGED</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="adjustDrawerShelfBoxes(-1)" class="py-2.5 rounded-xl bg-magentaGlow/15 hover:bg-magentaGlow/25 text-magentaGlow border border-magentaGlow/40 font-mono font-bold text-xs">
+            -1 BOX STOCK
+          </button>
+          <button onclick="adjustDrawerShelfBoxes(1)" class="py-2.5 rounded-xl bg-amberGlow/20 hover:bg-amberGlow/30 text-amberGlow border border-amberGlow/50 font-mono font-bold text-xs">
+            +1 BOX STOCK
+          </button>
+          <button onclick="adjustDrawerShelfBoxes(5)" class="py-2.5 rounded-xl bg-amberGlow/20 hover:bg-amberGlow/30 text-amberGlow border border-amberGlow/50 font-mono font-bold text-xs">
+            +5 BOX STOCK
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <input id="restock-boxes-input" type="number" min="0" placeholder="Custom +Boxes" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-amberGlow focus:outline-none" />
+          <input id="restock-pieces-input" type="number" min="0" placeholder="Custom +Pieces" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-amberGlow focus:outline-none" />
+        </div>
+        <button onclick="applyDrawerRestock()" class="w-full py-2 rounded-xl bg-amberGlow text-obsidian font-mono font-bold text-xs hover:brightness-110 transition">
+          + ADD CUSTOM STOCK TO SHELF
+        </button>
+      </div>
+
+      <!-- 3. Edit SKU Master Details -->
+      <form id="edit-sku-form" onsubmit="saveSkuDetails(event)" class="space-y-3 pt-1">
+        <span class="text-xs font-mono font-bold text-slate-300 uppercase block">3. SKU PARAMETERS & PRICING</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="col-span-2">
+            <label class="text-[10px] font-mono text-slate-400">PRODUCT NAME</label>
+            <input id="edit-name" type="text" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">PIECES PER BOX</label>
+            <input id="edit-ppb" type="number" min="1" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">ICON / EMOJI</label>
+            <input id="edit-icon" type="text" maxlength="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">BUY COST / BOX (₹)</label>
+            <input id="edit-buy-box" type="number" min="1" step="0.01" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">SELL PRICE / BOX (₹)</label>
+            <input id="edit-sell-box" type="number" min="1" step="0.01" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">SELL PRICE / PIECE (₹)</label>
+            <input id="edit-sell-pc" type="number" min="1" step="0.01" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">EXPIRY DATE</label>
+            <input id="edit-expiry" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-cyanGlow/20 hover:bg-cyanGlow/30 text-cyanGlow border border-cyanGlow/50 font-mono font-bold text-xs transition">
+            SAVE SKU SPECS
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD NEW SKU (WITH PRESET ICON & PHOTO URL) -->
+  <div id="new-sku-modal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if(event.target===this) closeNewSkuModal()">
+    <div class="hud-glass w-full max-w-md rounded-3xl border border-cyanGlow/40 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-display font-bold text-base text-cyanGlow">+ REGISTER NEW PRODUCT SKU</h3>
+        <button onclick="closeNewSkuModal()" class="p-1.5 rounded-xl bg-slate-900 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="createNewSku(event)" class="space-y-3">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="text-[10px] font-mono text-slate-400">PRODUCT NAME</label>
+            <input id="new-name" type="text" required placeholder="e.g. Apsara Platinum Pencil" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">ICON</label>
+            <input id="new-icon" type="text" value="📦" maxlength="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white text-center focus:border-cyanGlow focus:outline-none" />
+          </div>
+        </div>
+        <!-- Quick Icon Presets -->
+        <div class="flex items-center gap-1.5 overflow-x-auto">
+          <span class="text-[10px] font-mono text-slate-500">PRESETS:</span>
+          <button type="button" onclick="document.getElementById('new-icon').value='🖊️'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">🖊️</button>
+          <button type="button" onclick="document.getElementById('new-icon').value='📓'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">📓</button>
+          <button type="button" onclick="document.getElementById('new-icon').value='✏️'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">✏️</button>
+          <button type="button" onclick="document.getElementById('new-icon').value='🧴'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">🧴</button>
+          <button type="button" onclick="document.getElementById('new-icon').value='🖍️'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">🖍️</button>
+          <button type="button" onclick="document.getElementById('new-icon').value='📐'" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-sm">📐</button>
+        </div>
+        <div>
+          <label class="text-[10px] font-mono text-slate-400">PRODUCT PHOTO URL (OPTIONAL)</label>
+          <input id="new-photo-url" type="url" placeholder="https://... (falls back to icon if empty)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">PIECES PER BOX</label>
+            <input id="new-ppb" type="number" min="1" value="10" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">INITIAL BOXES IN STOCK</label>
+            <input id="new-boxes" type="number" min="0" value="5" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">BUY COST / BOX (₹)</label>
+            <input id="new-buy-box" type="number" min="1" value="80" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">SELL PRICE / BOX (₹)</label>
+            <input id="new-sell-box" type="number" min="1" value="95" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">SELL PRICE / PIECE (₹)</label>
+            <input id="new-sell-pc" type="number" min="1" value="10" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">EXPIRY DATE</label>
+            <input id="new-expiry" type="date" value="2027-08-30" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:border-cyanGlow focus:outline-none" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyanGlow text-obsidian font-display font-bold text-sm tracking-wide hover:brightness-110 transition">
+          ADD TO INVENTORY MATRIX
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: WHATSAPP STOCK DISPATCH & NUMBER SYSTEM -->
+  <div id="wa-dispatch-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4" onclick="if(event.target===this) closeWaDispatchModal()">
+    <div class="hud-glass w-full max-w-lg rounded-3xl border border-emerald-500/50 p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-[0_0_60px_rgba(16,185,129,0.22)]">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <h3 class="font-display font-bold text-base text-emerald-300">AXETUNE WA STOCK DISPATCH</h3>
+          </div>
+          <p class="text-[11px] font-mono text-slate-400 mt-0.5">
+            SENDER ID: <span class="text-cyanGlow font-bold">Axetune Stock Alerts (+91 9032310887)</span>
+          </p>
+        </div>
+        <button onclick="closeWaDispatchModal()" class="p-1.5 rounded-xl bg-slate-900 text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- Recipient Number & Quick Presets -->
+      <div class="bg-obsidian/90 rounded-2xl p-3.5 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[10px] font-mono font-bold text-slate-300 uppercase">RECIPIENT WHATSAPP NUMBER</label>
+          <span id="wa-formatted-badge" class="text-[10px] font-mono text-emerald-400">AUTO-FORMATS +91</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="wa-recipient-input" type="tel" placeholder="Enter 10-digit or +91 number..."
+            oninput="handleWaRecipientChange(this.value)"
+            class="flex-1 bg-slate-900 border border-slate-700 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-mono text-slate-500">PRESETS:</span>
+          <button type="button" onclick="applyWaPreset('9032310887', 'Shop Owner')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 border border-slate-700 font-mono text-[10px] transition">
+            👤 Shop Owner (+91 9032310887)
+          </button>
+          <button type="button" onclick="applyWaPreset('9849012345', 'Wholesale Supplier')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyanGlow/20 text-slate-300 hover:text-cyanGlow border border-slate-700 font-mono text-[10px] transition">
+            🚚 Wholesale Supplier
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Dispatch Report Types -->
+      <div class="space-y-1.5">
+        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase block">SELECT DISPATCH PAYLOAD TYPE</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="selectWaReportType('FULL')" id="wa-type-FULL"
+            class="wa-type-btn py-2 px-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-mono font-bold text-[11px] transition">
+            1. FULL LIVE STOCK
+          </button>
+          <button onclick="selectWaReportType('ALERT')" id="wa-type-ALERT"
+            class="wa-type-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-400 border border-slate-800 hover:text-amberGlow font-mono font-bold text-[11px] transition">
+            2. LOW & EXPIRY
+          </button>
+          <button onclick="selectWaReportType('LOG')" id="wa-type-LOG"
+            class="wa-type-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-400 border border-slate-800 hover:text-cyanGlow font-mono font-bold text-[11px] transition">
+            3. RECENT LOG (10)
+          </button>
+        </div>
+      </div>
+
+      <!-- Live WhatsApp Message Preview Box -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-mono text-slate-400">LIVE MESSAGE PREVIEW</span>
+          <span class="text-[10px] font-mono text-emerald-400">ENCRYPTED WA PAYLOAD</span>
+        </div>
+        <div id="wa-preview-box" class="bg-obsidian rounded-2xl p-3.5 border border-slate-800 font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed max-h-56 overflow-y-auto"></div>
+      </div>
+
+      <!-- Fire / Copy Actions -->
+      <div class="grid grid-cols-3 gap-2.5 pt-1">
+        <button onclick="copyWaDispatchText()" class="col-span-1 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyanGlow border border-cyanGlow/40 font-mono font-bold text-xs transition">
+          📋 COPY
+        </button>
+        <button onclick="fireWaDispatch()" class="col-span-2 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyanGlow text-obsidian font-display font-bold text-xs tracking-wide shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:brightness-110 transition flex items-center justify-center gap-1.5">
+          <span>📲 LAUNCH WHATSAPP DISPATCH</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GITHUB REPOSITORY CLOUD SYNC & BACKUP ENGINE -->
+  <div id="github-sync-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4" onclick="if(event.target===this) closeGithubSyncModal()">
+    <div class="hud-glass w-full max-w-xl rounded-3xl border border-indigo-400/50 p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-[0_0_60px_rgba(99,102,241,0.28)]">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-ping"></span>
+            <h3 class="font-display font-bold text-base text-indigo-300">GITHUB CLOUD SYNC & REPO BACKUP</h3>
+          </div>
+          <p class="text-[11px] font-mono text-slate-400 mt-0.5">Direct GitHub REST API v3 Persistence • Zero Backend Required</p>
+        </div>
+        <button onclick="closeGithubSyncModal()" class="p-1.5 rounded-xl bg-slate-900 text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- Repo Credentials & Target File Form -->
+      <div class="bg-obsidian/90 rounded-2xl p-3.5 border border-slate-800 space-y-2.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">GITHUB USERNAME / OWNER</label>
+            <input id="gh-owner" type="text" value="tanujkankani" oninput="saveGithubConfig()"
+              class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">REPOSITORY NAME</label>
+            <input id="gh-repo" type="text" value="axetune-stock-data" oninput="saveGithubConfig()"
+              class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">BRANCH</label>
+            <input id="gh-branch" type="text" value="main" oninput="saveGithubConfig()"
+              class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-mono text-slate-400">DATABASE JSON PATH</label>
+            <input id="gh-path" type="text" value="data/stock-os-db.json" oninput="saveGithubConfig()"
+              class="w-full bg-slate-900 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between">
+            <label class="text-[10px] font-mono text-slate-400">GITHUB PERSONAL ACCESS TOKEN (REPO SCOPE)</label>
+            <span id="gh-sha-indicator" class="text-[10px] font-mono text-slate-500">SHA: UNLINKED</span>
+          </div>
+          <input id="gh-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx or github_pat_..." oninput="saveGithubConfig()"
+            class="w-full mt-1 bg-slate-900 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs font-mono text-cyanGlow placeholder-slate-600 focus:outline-none" />
+        </div>
+
+        <!-- Auto-Push Debounced Toggle -->
+        <label class="flex items-center justify-between pt-1.5 border-t border-slate-800/80 cursor-pointer">
+          <div>
+            <span class="text-xs font-mono font-bold text-white block">AUTO-PUSH ON STOCK / BILL CHANGES</span>
+            <span class="text-[10px] font-mono text-slate-400">Batches rapid taps with a 2.5s debounce into a single clean commit</span>
+          </div>
+          <input id="gh-auto-sync" type="checkbox" onchange="saveGithubConfig()"
+            class="w-4 h-4 accent-indigo-400 rounded cursor-pointer" />
+        </label>
+      </div>
+
+      <!-- Primary Cloud Sync Operations -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button onclick="testGithubConnection()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 font-mono font-bold text-[11px] transition">
+          🔌 TEST & CONNECT
+        </button>
+        <button onclick="pushStateToGithub(false)" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-500 to-cyanGlow text-obsidian font-display font-bold text-[11px] tracking-wide shadow-[0_0_18px_rgba(99,102,241,0.35)] hover:brightness-110 transition">
+          ⬆️ PUSH TO GITHUB
+        </button>
+        <button onclick="pullStateFromGithub()" class="py-2.5 px-3 rounded-xl bg-amberGlow/15 hover:bg-amberGlow/25 text-amberGlow border border-amberGlow/40 font-mono font-bold text-[11px] transition">
+          ⬇️ PULL FROM GITHUB
+        </button>
+      </div>
+
+      <!-- Offline JSON File Backup & Restore -->
+      <div class="bg-obsidian/70 rounded-2xl p-3 border border-slate-800/90 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] font-mono text-slate-400">OFFLINE SNAPSHOT FALLBACK:</span>
+        <div class="flex items-center gap-2">
+          <button onclick="exportOfflineJsonBackup()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyanGlow border border-slate-700 font-mono text-[11px] font-bold">
+            💾 EXPORT .JSON
+          </button>
+          <label class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amberGlow border border-slate-700 font-mono text-[11px] font-bold cursor-pointer">
+            📂 IMPORT .JSON
+            <input type="file" accept=".json,application/json" onchange="importOfflineJsonBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Live GitHub Commit & Sync Activity Log -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-mono font-bold text-slate-400 uppercase">GITHUB COMMIT & TELEMETRY LOG</span>
+          <span id="gh-last-sync-time" class="text-[10px] font-mono text-indigo-300">NEVER SYNCED</span>
+        </div>
+        <div id="gh-sync-log-list" class="bg-obsidian rounded-2xl p-3 border border-slate-800 space-y-2 max-h-40 overflow-y-auto font-mono text-[11px]">
+          <div class="text-slate-500 text-center py-2">No GitHub sync events yet. Enter token & click TEST & CONNECT.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DIGITAL RECEIPT & WHATSAPP SHARE -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4" onclick="if(event.target===this) closeReceiptModal()">
+    <div class="hud-glass w-full max-w-md rounded-3xl border border-cyanGlow/50 p-5 space-y-4 shadow-[0_0_60px_rgba(0,245,212,0.25)]">
+      <div class="flex items-center justify-between">
+        <span class="px-2.5 py-1 rounded-full bg-cyanGlow/15 text-cyanGlow font-mono text-xs font-bold">✓ STOCK DEDUCTED & LOCKED</span>
+        <button onclick="closeReceiptModal()" class="p-1.5 rounded-xl bg-slate-900 text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- Receipt Preview Box -->
+      <div id="receipt-preview-box" class="bg-obsidian rounded-2xl p-4 border border-slate-800 font-mono text-xs text-slate-200 whitespace-pre-wrap leading-relaxed max-h-72 overflow-y-auto"></div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="copyReceiptText()" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyanGlow border border-cyanGlow/40 font-mono font-bold text-xs transition">
+          📋 COPY RECEIPT
+        </button>
+        <button onclick="shareReceiptWhatsApp()" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-mono font-bold text-xs transition flex items-center justify-center gap-1.5">
+          <span>📲 WHATSAPP SEND</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOLOGRAPHIC TOAST NOTIFICATION -->
+  <div id="hud-toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="hud-toast-inner" class="px-4 py-2.5 rounded-2xl hud-glass border border-cyanGlow/50 text-cyanGlow font-mono text-xs font-semibold shadow-2xl flex items-center gap-2">
+      <span>⚡</span>
+      <span id="hud-toast-msg">System Ready</span>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * AXETUNE // STOCK-OS — CORE STATE & PERSISTENCE
+     *************************************************************************/
+    const STORAGE_KEY = 'axetune_stock_os_v2';
+    const GH_CONFIG_KEY = 'axetune_github_sync_cfg_v1';
+    const AXETUNE_SENDER_DISPLAY = 'Axetune Stock Alerts (+91 9032310887)';
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: 'SKU-101',
+        name: 'Reynolds Trimax Blue',
+        icon: '🖊️',
+        photoUrl: '',
+        piecesPerBox: 10,
+        totalPieces: 47, // 4 Boxes + 7 Pcs
+        buyPricePerBox: 380,
+        sellPricePerBox: 420,
+        sellPricePerPiece: 45,
+        expiryDate: '2027-09-30'
+      },
+      {
+        id: 'SKU-102',
+        name: 'Classmate Spiral Notebook',
+        icon: '📓',
+        photoUrl: '',
+        piecesPerBox: 12,
+        totalPieces: 31, // 2 Boxes + 7 Pcs
+        buyPricePerBox: 420,
+        sellPricePerBox: 480,
+        sellPricePerPiece: 45,
+        expiryDate: '2028-12-31'
+      },
+      {
+        id: 'SKU-103',
+        name: 'Nataraj HB Pencils',
+        icon: '✏️',
+        photoUrl: '',
+        piecesPerBox: 10,
+        totalPieces: 85, // 8 Boxes + 5 Pcs
+        buyPricePerBox: 38,
+        sellPricePerBox: 45,
+        sellPricePerPiece: 5,
+        expiryDate: '2029-05-15'
+      },
+      {
+        id: 'SKU-104',
+        name: 'Fevistick Glue 15g',
+        icon: '🧴',
+        photoUrl: '',
+        piecesPerBox: 20,
+        totalPieces: 14, // Low Stock (< 1 Box) + Expiring Soon
+        buyPricePerBox: 460,
+        sellPricePerBox: 540,
+        sellPricePerPiece: 30,
+        expiryDate: '2026-12-28'
+      },
+      {
+        id: 'SKU-105',
+        name: 'Camlin Whiteboard Marker',
+        icon: '🖍️',
+        photoUrl: '',
+        piecesPerBox: 10,
+        totalPieces: 8, // Low Stock (< 1 Box) + Expiring Soon
+        buyPricePerBox: 220,
+        sellPricePerBox: 260,
+        sellPricePerPiece: 30,
+        expiryDate: '2027-01-05'
+      },
+      {
+        id: 'SKU-106',
+        name: 'Cello Tape 2-Inch Brown',
+        icon: '🧻',
+        photoUrl: '',
+        piecesPerBox: 6,
+        totalPieces: 22, // 3 Boxes + 4 Pcs
+        buyPricePerBox: 180,
+        sellPricePerBox: 210,
+        sellPricePerPiece: 40,
+        expiryDate: '2027-03-20'
+      }
+    ];
+
+    const DEFAULT_BILLS = [
+      {
+        billId: 'INV-1001',
+        timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
+        customerPhone: '9876543210',
+        status: 'ACTIVE',
+        stockRestored: false,
+        items: [
+          { productId: 'SKU-101', name: 'Reynolds Trimax Blue', boxesSold: 1, piecesSold: 2, piecesPerBoxSnapshot: 10, totalPiecesDeducted: 12, revenue: 510, profit: 54 },
+          { productId: 'SKU-102', name: 'Classmate Spiral Notebook', boxesSold: 0, piecesSold: 4, piecesPerBoxSnapshot: 12, totalPiecesDeducted: 4, revenue: 180, profit: 40 }
+        ],
+        totalRevenue: 690,
+        totalProfit: 94
+      },
+      {
+        billId: 'INV-1002',
+        timestamp: new Date(Date.now() - 86400000 * 1).toISOString(),
+        customerPhone: '',
+        status: 'ACTIVE',
+        stockRestored: false,
+        items: [
+          { productId: 'SKU-103', name: 'Nataraj HB Pencils', boxesSold: 2, piecesSold: 5, piecesPerBoxSnapshot: 10, totalPiecesDeducted: 25, revenue: 115, profit: 20 }
+        ],
+        totalRevenue: 115,
+        totalProfit: 20
+      },
+      {
+        billId: 'INV-1003',
+        timestamp: new Date(Date.now() - 3600000 * 5).toISOString(),
+        customerPhone: '9123456789',
+        status: 'ACTIVE',
+        stockRestored: false,
+        items: [
+          { productId: 'SKU-106', name: 'Cello Tape 2-Inch Brown', boxesSold: 1, piecesSold: 1, piecesPerBoxSnapshot: 6, totalPiecesDeducted: 7, revenue: 250, profit: 40 }
+        ],
+        totalRevenue: 250,
+        totalProfit: 40
+      }
+    ];
+
+    const DEFAULT_STOCK_LOGS = [
+      {
+        id: 'LOG-1001',
+        timestamp: new Date(Date.now() - 3600000 * 4).toISOString(),
+        productId: 'SKU-101',
+        productName: 'Reynolds Trimax Blue',
+        action: 'BOX RESTOCK',
+        category: 'RESTOCK',
+        deltaText: '+2 Boxes (20 Pcs)',
+        beforeText: '2 Boxes + 7 Pcs',
+        afterText: '4 Boxes + 7 Pcs'
+      },
+      {
+        id: 'LOG-1002',
+        timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
+        productId: 'SKU-102',
+        productName: 'Classmate Spiral Notebook',
+        action: 'DIRECT -1 PC',
+        category: 'DIRECT',
+        deltaText: '-1 Pc (Cash Sale)',
+        beforeText: '2 Boxes + 8 Pcs',
+        afterText: '2 Boxes + 7 Pcs'
+      },
+      {
+        id: 'LOG-1003',
+        timestamp: new Date(Date.now() - 3600000 * 1).toISOString(),
+        productId: 'SKU-106',
+        productName: 'Cello Tape 2-Inch Brown',
+        action: 'BILL DEDUCT',
+        category: 'BILL',
+        deltaText: '-1 Box - 1 Pc (#INV-1003)',
+        beforeText: '4 Boxes + 5 Pcs',
+        afterText: '3 Boxes + 4 Pcs'
+      }
+    ];
+
+    let state = {
+      products: [],
+      bills: [],
+      stockLogs: [],
+      cart: {}, // { productId: { boxes: 0, pieces: 0 } }
+      interactionMode: 'BILL', // 'BILL' | 'STOCK'
+      activeFilter: 'ALL',
+      activeLogFilter: 'ALL',
+      searchQuery: '',
+      showProfit: false,
+      activeDrawerProductId: null,
+      lastGeneratedBill: null,
+      waRecipient: '919032310887',
+      waReportType: 'FULL',
+      github: {
+        owner: 'tanujkankani',
+        repo: 'axetune-stock-data',
+        branch: 'main',
+        path: 'data/stock-os-db.json',
+        token: '',
+        autoSync: false,
+        fileSha: null,
+        status: 'LOCAL ONLY', // 'LOCAL ONLY' | 'SYNCED' | 'SYNCING' | 'ERROR'
+        lastSyncTime: null,
+        commitLogs: []
+      }
+    };
+
+    let autoSyncDebounceTimer = null;
+
+    function loadGithubConfig() {
+      try {
+        const raw = localStorage.getItem(GH_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.github = { ...state.github, ...parsed };
+        }
+      } catch (e) {
+        console.warn('GitHub config load skipped', e);
+      }
+    }
+
+    function saveGithubConfig() {
+      const ownerEl = document.getElementById('gh-owner');
+      if (ownerEl) {
+        state.github.owner = ownerEl.value.trim() || 'tanujkankani';
+        state.github.repo = document.getElementById('gh-repo').value.trim() || 'axetune-stock-data';
+        state.github.branch = document.getElementById('gh-branch').value.trim() || 'main';
+        state.github.path = document.getElementById('gh-path').value.trim() || 'data/stock-os-db.json';
+        state.github.token = document.getElementById('gh-token').value.trim();
+        state.github.autoSync = document.getElementById('gh-auto-sync').checked;
+      }
+      try {
+        localStorage.setItem(GH_CONFIG_KEY, JSON.stringify({
+          owner: state.github.owner,
+          repo: state.github.repo,
+          branch: state.github.branch,
+          path: state.github.path,
+          token: state.github.token,
+          autoSync: state.github.autoSync,
+          fileSha: state.github.fileSha,
+          lastSyncTime: state.github.lastSyncTime,
+          commitLogs: state.github.commitLogs.slice(0, 15)
+        }));
+      } catch (e) {
+        console.warn('GitHub config save skipped', e);
+      }
+      updateGithubStatusBadge();
+    }
+
+    function loadState() {
+      loadGithubConfig();
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.products = parsed.products || JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          state.bills = parsed.bills || JSON.parse(JSON.stringify(DEFAULT_BILLS));
+          state.stockLogs = parsed.stockLogs || JSON.parse(JSON.stringify(DEFAULT_STOCK_LOGS));
+          state.waRecipient = parsed.waRecipient || '919032310887';
+        } else {
+          state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          state.bills = JSON.parse(JSON.stringify(DEFAULT_BILLS));
+          state.stockLogs = JSON.parse(JSON.stringify(DEFAULT_STOCK_LOGS));
+        }
+      } catch (e) {
+        state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        state.bills = JSON.parse(JSON.stringify(DEFAULT_BILLS));
+        state.stockLogs = JSON.parse(JSON.stringify(DEFAULT_STOCK_LOGS));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          products: state.products,
+          bills: state.bills,
+          stockLogs: state.stockLogs,
+          waRecipient: state.waRecipient
+        }));
+      } catch (e) {
+        console.warn('Storage save skipped', e);
+      }
+      scheduleGithubAutoSync();
+    }
+
+    function scheduleGithubAutoSync() {
+      if (!state.github.autoSync || !state.github.token) return;
+      clearTimeout(autoSyncDebounceTimer);
+      setGithubSyncStatus('SYNCING');
+      autoSyncDebounceTimer = setTimeout(() => {
+        pushStateToGithub(true);
+      }, 2500);
+    }
+
+    function resetDemoData() {
+      state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+      state.bills = JSON.parse(JSON.stringify(DEFAULT_BILLS));
+      state.stockLogs = JSON.parse(JSON.stringify(DEFAULT_STOCK_LOGS));
+      state.cart = {};
+      saveState();
+      renderAll();
+      showToast('System Matrix & Audit Logs Reset to Demo State', 'cyan');
+    }
+
+    /*************************************************************************
+     * GITHUB REST API CLOUD SYNC & BACKUP ENGINE
+     *************************************************************************/
+    function utf8ToBase64(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+
+    function base64ToUtf8(b64) {
+      return decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
+    }
+
+    function setGithubSyncStatus(status) {
+      state.github.status = status;
+      updateGithubStatusBadge();
+    }
+
+    function updateGithubStatusBadge() {
+      const pill = document.getElementById('gh-status-pill');
+      const shaEl = document.getElementById('gh-sha-indicator');
+      const timeEl = document.getElementById('gh-last-sync-time');
+      if (!pill) return;
+
+      const s = state.github.status;
+      pill.textContent = s;
+      if (s === 'SYNCED') {
+        pill.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 text-[10px] text-emerald-300 border border-emerald-500/40 font-bold';
+      } else if (s === 'SYNCING') {
+        pill.className = 'px-1.5 py-0.2 rounded bg-amberGlow/20 text-[10px] text-amberGlow border border-amberGlow/40 font-bold animate-pulse';
+      } else if (s === 'ERROR') {
+        pill.className = 'px-1.5 py-0.2 rounded bg-crimsonGlow/20 text-[10px] text-crimsonGlow border border-crimsonGlow/40 font-bold';
+      } else {
+        pill.className = 'px-1.5 py-0.2 rounded bg-slate-900 text-[10px] text-slate-400 border border-slate-700';
+      }
+
+      if (shaEl) {
+        shaEl.textContent = state.github.fileSha ? `SHA: ${state.github.fileSha.slice(0, 7)}` : 'SHA: NEW FILE';
+      }
+      if (timeEl && state.github.lastSyncTime) {
+        timeEl.textContent = `LAST SYNC: ${new Date(state.github.lastSyncTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      }
+    }
+
+    function appendGithubCommitLog(type, message, commitSha = '', htmlUrl = '') {
+      state.github.commitLogs.unshift({
+        timestamp: new Date().toISOString(),
+        type, // 'PUSH' | 'PULL' | 'CONNECT' | 'ERROR'
+        message,
+        commitSha,
+        htmlUrl
+      });
+      if (state.github.commitLogs.length > 20) state.github.commitLogs.pop();
+      saveGithubConfig();
+      renderGithubCommitLogs();
+    }
+
+    function renderGithubCommitLogs() {
+      const box = document.getElementById('gh-sync-log-list');
+      if (!box) return;
+      if (state.github.commitLogs.length === 0) {
+        box.innerHTML = `<div class="text-slate-500 text-center py-2">No GitHub sync events yet. Enter token & click TEST & CONNECT.</div>`;
+        return;
+      }
+      box.innerHTML = state.github.commitLogs.map(entry => {
+        const t = new Date(entry.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const badgeColor = entry.type === 'ERROR' ? 'text-crimsonGlow' : (entry.type === 'PULL' ? 'text-amberGlow' : 'text-emerald-400');
+        const shaLink = entry.commitSha
+          ? `<a href="${entry.htmlUrl || '#'}" target="_blank" class="underline text-indigo-300 hover:text-cyanGlow ml-1">[${entry.commitSha.slice(0, 7)}]</a>`
+          : '';
+        return `
+          <div class="flex items-start justify-between gap-2 border-b border-slate-800/70 pb-1.5 last:border-none">
+            <div>
+              <span class="font-bold ${badgeColor}">[${entry.type}]</span>
+              <span class="text-slate-300">${entry.message}</span>
+              ${shaLink}
+            </div>
+            <span class="text-slate-500 shrink-0">${t}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openGithubSyncModal() {
+      document.getElementById('gh-owner').value = state.github.owner;
+      document.getElementById('gh-repo').value = state.github.repo;
+      document.getElementById('gh-branch').value = state.github.branch;
+      document.getElementById('gh-path').value = state.github.path;
+      document.getElementById('gh-token').value = state.github.token;
+      document.getElementById('gh-auto-sync').checked = !!state.github.autoSync;
+      updateGithubStatusBadge();
+      renderGithubCommitLogs();
+
+      const modal = document.getElementById('github-sync-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGithubSyncModal() {
+      const modal = document.getElementById('github-sync-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function testGithubConnection() {
+      saveGithubConfig();
+      const { owner, repo, branch, path, token } = state.github;
+      if (!token) {
+        showToast('Enter your GitHub Personal Access Token first!', 'amber');
+        return;
+      }
+
+      setGithubSyncStatus('SYNCING');
+      try {
+        const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (!repoRes.ok) {
+          throw new Error(`Repo access failed (${repoRes.status})`);
+        }
+
+        // Check if database file already exists to capture its SHA
+        const fileRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+
+        if (fileRes.ok) {
+          const fileData = await fileRes.json();
+          state.github.fileSha = fileData.sha;
+          appendGithubCommitLog('CONNECT', `Connected to ${owner}/${repo} (existing DB file linked)`, fileData.sha, fileData.html_url);
+        } else if (fileRes.status === 404) {
+          state.github.fileSha = null;
+          appendGithubCommitLog('CONNECT', `Connected to ${owner}/${repo} (will create ${path} on first push)`);
+        } else {
+          throw new Error(`File lookup error (${fileRes.status})`);
+        }
+
+        state.github.lastSyncTime = new Date().toISOString();
+        setGithubSyncStatus('SYNCED');
+        saveGithubConfig();
+        showToast(`Connected to GitHub: ${owner}/${repo}`, 'cyan');
+      } catch (err) {
+        setGithubSyncStatus('ERROR');
+        appendGithubCommitLog('ERROR', err.message);
+        showToast(`GitHub Error: ${err.message}`, 'crimson');
+      }
+    }
+
+    async function pushStateToGithub(isSilentAuto = false) {
+      saveGithubConfig();
+      const { owner, repo, branch, path, token } = state.github;
+      if (!token) {
+        if (!isSilentAuto) showToast('Add GitHub Token to push data!', 'amber');
+        return;
+      }
+
+      setGithubSyncStatus('SYNCING');
+      try {
+        // Fetch latest SHA right before PUT to prevent 409 conflict
+        const checkRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (checkRes.ok) {
+          const existing = await checkRes.json();
+          state.github.fileSha = existing.sha;
+        }
+
+        const payloadObj = {
+          app: 'AXETUNE // STOCK-OS',
+          exportedAt: new Date().toISOString(),
+          products: state.products,
+          bills: state.bills,
+          stockLogs: state.stockLogs,
+          waConfig: {
+            sender: AXETUNE_SENDER_DISPLAY,
+            recipient: state.waRecipient
+          }
+        };
+
+        const encodedContent = utf8ToBase64(JSON.stringify(payloadObj, null, 2));
+        const commitMsg = `chore(stock-os): sync inventory & ledger [${state.products.length} items, ${state.bills.length} bills]`;
+
+        const body = {
+          message: commitMsg,
+          content: encodedContent,
+          branch
+        };
+        if (state.github.fileSha) {
+          body.sha = state.github.fileSha;
+        }
+
+        const putRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `Commit failed (${putRes.status})`);
+        }
+
+        const result = await putRes.json();
+        state.github.fileSha = result.content?.sha || state.github.fileSha;
+        state.github.lastSyncTime = new Date().toISOString();
+        setGithubSyncStatus('SYNCED');
+        saveGithubConfig();
+
+        appendGithubCommitLog(
+          'PUSH',
+          `${isSilentAuto ? 'Auto-synced' : 'Committed'} ${state.products.length} SKUs & ${state.bills.length} bills`,
+          result.commit?.sha || '',
+          result.commit?.html_url || ''
+        );
+
+        if (!isSilentAuto) {
+          showToast(`Pushed & Committed to GitHub (${owner}/${repo})`, 'cyan');
+        }
+      } catch (err) {
+        setGithubSyncStatus('ERROR');
+        appendGithubCommitLog('ERROR', err.message);
+        if (!isSilentAuto) showToast(`GitHub Push Failed: ${err.message}`, 'crimson');
+      }
+    }
+
+    async function pullStateFromGithub() {
+      saveGithubConfig();
+      const { owner, repo, branch, path, token } = state.github;
+      if (!token) {
+        showToast('Enter GitHub Token to pull cloud state!', 'amber');
+        return;
+      }
+
+      setGithubSyncStatus('SYNCING');
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+
+        if (!res.ok) {
+          throw new Error(res.status === 404 ? `File ${path} not found in repo yet` : `Pull failed (${res.status})`);
+        }
+
+        const data = await res.json();
+        const decodedJson = base64ToUtf8(data.content);
+        const remoteDb = JSON.parse(decodedJson);
+
+        if (!Array.isArray(remoteDb.products)) {
+          throw new Error('Invalid Stock-OS JSON format in repository');
+        }
+
+        state.products = remoteDb.products;
+        state.bills = remoteDb.bills || [];
+        state.stockLogs = remoteDb.stockLogs || [];
+        if (remoteDb.waConfig?.recipient) {
+          state.waRecipient = remoteDb.waConfig.recipient;
+        }
+        state.cart = {};
+        state.github.fileSha = data.sha;
+        state.github.lastSyncTime = new Date().toISOString();
+
+        // Persist pulled state locally without triggering immediate auto-push loop
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          products: state.products,
+          bills: state.bills,
+          stockLogs: state.stockLogs,
+          waRecipient: state.waRecipient
+        }));
+
+        setGithubSyncStatus('SYNCED');
+        saveGithubConfig();
+        renderAll();
+
+        appendGithubCommitLog(
+          'PULL',
+          `Restored ${state.products.length} SKUs & ${state.bills.length} bills from cloud`,
+          data.sha,
+          data.html_url
+        );
+        showToast(`Pulled ${state.products.length} SKUs & ${state.bills.length} Bills from GitHub!`, 'cyan');
+      } catch (err) {
+        setGithubSyncStatus('ERROR');
+        appendGithubCommitLog('ERROR', err.message);
+        showToast(`GitHub Pull Error: ${err.message}`, 'crimson');
+      }
+    }
+
+    function exportOfflineJsonBackup() {
+      const payload = {
+        app: 'AXETUNE // STOCK-OS',
+        exportedAt: new Date().toISOString(),
+        products: state.products,
+        bills: state.bills,
+        stockLogs: state.stockLogs,
+        waConfig: { sender: AXETUNE_SENDER_DISPLAY, recipient: state.waRecipient }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `axetune-stock-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported Offline JSON Backup!', 'cyan');
+    }
+
+    function importOfflineJsonBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.products)) throw new Error('Invalid JSON structure');
+          state.products = parsed.products;
+          state.bills = parsed.bills || [];
+          state.stockLogs = parsed.stockLogs || [];
+          if (parsed.waConfig?.recipient) state.waRecipient = parsed.waConfig.recipient;
+          state.cart = {};
+          saveState();
+          renderAll();
+          showToast(`Imported ${state.products.length} SKUs from JSON file!`, 'cyan');
+        } catch (err) {
+          showToast('Invalid JSON backup file!', 'crimson');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /*************************************************************************
+     * IMMUTABLE STOCK MOVEMENT AUDIT LOGGER
+     *************************************************************************/
+    function recordStockMovement({ productId, productName, action, category, deltaText, beforePieces, afterPieces, piecesPerBox }) {
+      const entry = {
+        id: `LOG-${1001 + state.stockLogs.length}`,
+        timestamp: new Date().toISOString(),
+        productId,
+        productName,
+        action,
+        category, // 'DIRECT' | 'BILL' | 'RESTOCK'
+        deltaText,
+        beforeText: formatStock(beforePieces, piecesPerBox),
+        afterText: formatStock(afterPieces, piecesPerBox)
+      };
+      state.stockLogs.unshift(entry);
+      saveState();
+    }
+
+    /*************************************************************************
+     * DUAL-MODE INTERACTION CONTROLLER ('BILL' vs 'STOCK')
+     *************************************************************************/
+    function setInteractionMode(mode) {
+      state.interactionMode = mode;
+      const banner = document.getElementById('mode-banner');
+      const btnBill = document.getElementById('mode-btn-bill');
+      const btnStock = document.getElementById('mode-btn-stock');
+      const hint = document.getElementById('mode-telemetry-hint');
+
+      if (mode === 'BILL') {
+        banner.className = 'hud-glass rounded-2xl p-2.5 border-2 border-cyanGlow/50 shadow-[0_0_24px_rgba(0,245,212,0.14)] transition-all duration-300 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5';
+        btnBill.className = 'px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all bg-cyanGlow text-obsidian shadow-[0_0_15px_rgba(0,245,212,0.45)] flex items-center justify-center gap-1.5';
+        btnStock.className = 'px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all text-slate-400 hover:text-amberGlow flex items-center justify-center gap-1.5';
+        hint.className = 'text-[11px] font-mono text-cyanGlow px-2 flex items-center justify-between sm:justify-end gap-3';
+        hint.innerHTML = '<span>◀ LEFT: -1 PC BILL</span><span>|</span><span>RIGHT: +1 PC BILL ▶</span>';
+        showToast('POS BILLING MODE ACTIVE — Taps update customer bill', 'cyan');
+      } else {
+        banner.className = 'hud-glass rounded-2xl p-2.5 border-2 border-amberGlow/60 shadow-[0_0_28px_rgba(255,183,3,0.18)] transition-all duration-300 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5';
+        btnStock.className = 'px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all bg-gradient-to-r from-amberGlow to-magentaGlow text-obsidian shadow-[0_0_15px_rgba(255,183,3,0.45)] flex items-center justify-center gap-1.5';
+        btnBill.className = 'px-3.5 py-2 rounded-lg font-display font-bold text-xs tracking-wide transition-all text-slate-400 hover:text-cyanGlow flex items-center justify-center gap-1.5';
+        hint.className = 'text-[11px] font-mono text-amberGlow px-2 flex items-center justify-between sm:justify-end gap-3';
+        hint.innerHTML = '<span>◀ LEFT: -1 SHELF STOCK</span><span>|</span><span>RIGHT: +1 SHELF STOCK ▶</span>';
+        showToast('DIRECT STOCK MODE ACTIVE — Taps adjust live shelf & auto-log', 'amber');
+      }
+      renderProducts();
+    }
+
+    function modifyDirectShelfPieces(productId, delta, zoneEl = null) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+
+      const before = prod.totalPieces;
+      if (delta < 0 && before <= 0) {
+        showToast(`Shelf stock already at 0 for ${prod.name}`, 'crimson');
+        triggerHaptic(45);
+        return;
+      }
+
+      const after = Math.max(0, before + delta);
+      prod.totalPieces = after;
+
+      // Ensure cart doesn't exceed newly reduced shelf stock
+      if (state.cart[productId]) {
+        const c = state.cart[productId];
+        const totalInCart = (c.boxes * prod.piecesPerBox) + c.pieces;
+        if (totalInCart > after) {
+          c.boxes = Math.floor(after / prod.piecesPerBox);
+          c.pieces = after % prod.piecesPerBox;
+          if (c.boxes === 0 && c.pieces === 0) delete state.cart[productId];
+        }
+      }
+
+      recordStockMovement({
+        productId: prod.id,
+        productName: prod.name,
+        action: delta > 0 ? 'DIRECT +1 PC' : 'DIRECT -1 PC',
+        category: 'DIRECT',
+        deltaText: delta > 0 ? '+1 Pc (Direct Shelf)' : '-1 Pc (Direct Cash/Adj)',
+        beforePieces: before,
+        afterPieces: after,
+        piecesPerBox: prod.piecesPerBox
+      });
+
+      triggerHaptic(delta > 0 ? 22 : 18);
+      spawnFloatingDelta(zoneEl, delta > 0 ? '+1 STOCK' : '-1 STOCK', delta > 0, true);
+      renderAll();
+    }
+
+    /*************************************************************************
+     * UTILITY & DOMAIN MATH FUNCTIONS
+     *************************************************************************/
+    function formatStock(totalPieces, piecesPerBox) {
+      const boxes = Math.floor(totalPieces / piecesPerBox);
+      const loose = totalPieces % piecesPerBox;
+      if (boxes === 0) return `${loose} Pcs`;
+      if (loose === 0) return `${boxes} Box${boxes > 1 ? 'es' : ''}`;
+      return `${boxes} Box${boxes > 1 ? 'es' : ''} + ${loose} Pcs`;
+    }
+
+    function getExpiryStatus(expiryDateStr) {
+      if (!expiryDateStr) return { label: 'NO EXPIRY', isUrgent: false, color: 'text-slate-400' };
+      const now = new Date('2026-12-12T00:00:00');
+      const exp = new Date(expiryDateStr + 'T00:00:00');
+      const diffDays = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { label: 'EXPIRED', isUrgent: true, color: 'text-crimsonGlow' };
+      if (diffDays <= 45) return { label: `EXP IN ${diffDays}D`, isUrgent: true, color: 'text-crimsonGlow' };
+      return { label: `EXP ${expiryDateStr.slice(0, 7)}`, isUrgent: false, color: 'text-slate-400' };
+    }
+
+    function isLowStock(prod) {
+      return prod.totalPieces < prod.piecesPerBox;
+    }
+
+    function calcMarginPct(prod) {
+      const unitCost = prod.buyPricePerBox / prod.piecesPerBox;
+      if (prod.sellPricePerPiece <= 0) return 0;
+      return Math.round(((prod.sellPricePerPiece - unitCost) / prod.sellPricePerPiece) * 100);
+    }
+
+    function triggerHaptic(ms = 22) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (_) {}
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, tone = 'cyan') {
+      const el = document.getElementById('hud-toast');
+      const inner = document.getElementById('hud-toast-inner');
+      const txt = document.getElementById('hud-toast-msg');
+      txt.textContent = msg;
+
+      inner.className = 'px-4 py-2.5 rounded-2xl hud-glass font-mono text-xs font-semibold shadow-2xl flex items-center gap-2 border ' +
+        (tone === 'crimson' ? 'border-crimsonGlow/60 text-crimsonGlow' :
+         tone === 'amber' ? 'border-amberGlow/60 text-amberGlow' :
+         'border-cyanGlow/60 text-cyanGlow');
+
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    /*************************************************************************
+     * SPLIT-ZONE GESTURE PRODUCT GRID & LONG PRESS LOGIC
+     *************************************************************************/
+    let pressTimer = null;
+    let longPressTriggered = false;
+
+    function handleZonePointerDown(e, productId) {
+      // Ignore if clicking explicit action button inside card
+      if (e.target.closest('.no-zone-trigger')) return;
+      longPressTriggered = false;
+      pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        triggerHaptic(45);
+        openProductDrawer(productId);
+      }, 500);
+    }
+
+    function handleZonePointerUp(e, productId, side) {
+      if (e.target.closest('.no-zone-trigger')) return;
+      clearTimeout(pressTimer);
+      if (longPressTriggered) return;
+
+      if (state.interactionMode === 'STOCK') {
+        modifyDirectShelfPieces(productId, side === 'right' ? 1 : -1, e.currentTarget);
+      } else {
+        modifyCartPieces(productId, side === 'right' ? 1 : -1, e.currentTarget);
+      }
+    }
+
+    function handleZonePointerCancel() {
+      clearTimeout(pressTimer);
+    }
+
+    function spawnFloatingDelta(zoneEl, text, isPositive, isDirectStock = false) {
+      if (!zoneEl) return;
+      const card = zoneEl.closest('.hud-card');
+      if (!card) return;
+      const badge = document.createElement('div');
+      badge.textContent = text;
+      const colorClass = isDirectStock
+        ? (isPositive ? 'bg-amberGlow text-obsidian' : 'bg-magentaGlow text-white')
+        : (isPositive ? 'bg-cyanGlow text-obsidian' : 'bg-crimsonGlow text-white');
+      badge.className = `delta-pop absolute top-1/2 left-1/2 z-20 px-2.5 py-1 rounded-lg font-mono font-extrabold text-xs shadow-lg ${colorClass}`;
+      card.appendChild(badge);
+      const flashClass = isDirectStock
+        ? (isPositive ? 'flash-stock-plus' : 'flash-stock-minus')
+        : (isPositive ? 'flash-plus' : 'flash-minus');
+      zoneEl.classList.add(flashClass);
+      setTimeout(() => zoneEl.classList.remove('flash-plus', 'flash-minus', 'flash-stock-plus', 'flash-stock-minus'), 220);
+      setTimeout(() => badge.remove(), 680);
+    }
+
+    function modifyCartPieces(productId, delta, zoneEl = null) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+
+      if (!state.cart[productId]) {
+        state.cart[productId] = { boxes: 0, pieces: 0 };
+      }
+
+      const entry = state.cart[productId];
+      const currentTotalCartPieces = (entry.boxes * prod.piecesPerBox) + entry.pieces;
+
+      if (delta > 0) {
+        if (currentTotalCartPieces + delta > prod.totalPieces) {
+          showToast(`Stock Limit Reached (${formatStock(prod.totalPieces, prod.piecesPerBox)})`, 'crimson');
+          triggerHaptic(50);
+          return;
+        }
+        entry.pieces += delta;
+        // Auto-rollover loose pieces into full box if they reach piecesPerBox
+        if (entry.pieces >= prod.piecesPerBox) {
+          entry.boxes += Math.floor(entry.pieces / prod.piecesPerBox);
+          entry.pieces = entry.pieces % prod.piecesPerBox;
+        }
+        triggerHaptic(20);
+        spawnFloatingDelta(zoneEl, '+1 PC', true);
+      } else {
+        if (currentTotalCartPieces <= 0) {
+          delete state.cart[productId];
+          return;
+        }
+        if (entry.pieces > 0) {
+          entry.pieces -= 1;
+        } else if (entry.boxes > 0) {
+          entry.boxes -= 1;
+          entry.pieces = prod.piecesPerBox - 1;
+        }
+        if (entry.boxes === 0 && entry.pieces === 0) {
+          delete state.cart[productId];
+        }
+        triggerHaptic(15);
+        spawnFloatingDelta(zoneEl, '-1 PC', false);
+      }
+
+      renderProducts();
+      renderCart();
+    }
+
+    function renderProducts() {
+      const grid = document.getElementById('product-grid');
+
+      // Update filter counts
+      const lowCount = state.products.filter(isLowStock).length;
+      const expCount = state.products.filter(p => getExpiryStatus(p.expiryDate).isUrgent).length;
+      document.getElementById('count-all').textContent = state.products.length;
+      document.getElementById('count-low').textContent = lowCount;
+      document.getElementById('count-exp').textContent = expCount;
+
+      const filtered = state.products.filter(p => {
+        if (state.activeFilter === 'LOW' && !isLowStock(p)) return false;
+        if (state.activeFilter === 'EXPIRY' && !getExpiryStatus(p.expiryDate).isUrgent) return false;
+        if (state.searchQuery) {
+          const q = state.searchQuery.toLowerCase();
+          return p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full hud-glass rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">🔍</div>
+            <p class="font-display font-bold text-white">No Matching SKUs Found</p>
+            <p class="text-xs font-mono text-slate-400">Clear filter or click "+ NEW SKU" to register this item.</p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(prod => {
+        const inCart = state.cart[prod.id];
+        const cartLabel = inCart
+          ? `${inCart.boxes > 0 ? inCart.boxes + 'B ' : ''}${inCart.pieces > 0 ? inCart.pieces + 'P' : ''}`.trim()
+          : '';
+        const low = isLowStock(prod);
+        const exp = getExpiryStatus(prod.expiryDate);
+        const margin = calcMarginPct(prod);
+        const isDirect = state.interactionMode === 'STOCK';
+
+        const avatarHtml = prod.photoUrl
+          ? `<img src="${prod.photoUrl}" alt="${prod.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover" /><span style="display:none" class="w-full h-full items-center justify-center text-2xl">${prod.icon || '📦'}</span>`
+          : `<span class="text-2xl">${prod.icon || '📦'}</span>`;
+
+        return `
+          <div class="hud-card relative rounded-2xl overflow-hidden flex flex-col justify-between min-h-[178px] ${isDirect ? 'direct-mode-card' : (inCart ? 'in-cart' : '')}">
+            <!-- SPLIT TOUCH OVERLAYS -->
+            <div
+              onpointerdown="handleZonePointerDown(event, '${prod.id}')"
+              onpointerup="handleZonePointerUp(event, '${prod.id}', 'left')"
+              onpointerleave="handleZonePointerCancel()"
+              onpointercancel="handleZonePointerCancel()"
+              title="${isDirect ? 'Tap Left: -1 Shelf Stock' : 'Tap Left: -1 Pc Bill'} | Hold: Box & Edit"
+              class="zone-left absolute inset-y-0 left-0 w-1/2 z-10 cursor-pointer flex items-center justify-start pl-2">
+              <span class="opacity-25 font-mono font-extrabold text-xl ${isDirect ? 'text-magentaGlow' : 'text-crimsonGlow'} pointer-events-none">−</span>
+            </div>
+            <div
+              onpointerdown="handleZonePointerDown(event, '${prod.id}')"
+              onpointerup="handleZonePointerUp(event, '${prod.id}', 'right')"
+              onpointerleave="handleZonePointerCancel()"
+              onpointercancel="handleZonePointerCancel()"
+              title="${isDirect ? 'Tap Right: +1 Shelf Stock' : 'Tap Right: +1 Pc Bill'} | Hold: Box & Edit"
+              class="zone-right absolute inset-y-0 right-0 w-1/2 z-10 cursor-pointer flex items-center justify-end pr-2">
+              <span class="opacity-25 font-mono font-extrabold text-xl ${isDirect ? 'text-amberGlow' : 'text-cyanGlow'} pointer-events-none">+</span>
+            </div>
+
+            <!-- CARD TOP HEADER -->
+            <div class="p-3.5 pb-2 flex items-start justify-between gap-2 relative pointer-events-none">
+              <div class="flex items-center gap-2.5">
+                <div class="w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-center overflow-hidden shrink-0">
+                  ${avatarHtml}
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-mono text-slate-500">${prod.id}</span>
+                    ${state.showProfit
+                      ? `<span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">+${margin}% MGN</span>`
+                      : `<span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800/80 text-slate-500">••% MGN</span>`}
+                  </div>
+                  <h3 class="font-display font-bold text-sm text-white leading-snug line-clamp-1 mt-0.5">${prod.name}</h3>
+                </div>
+              </div>
+
+              <!-- Explicit Box / Edit Drawer Button -->
+              <button onclick="openProductDrawer('${prod.id}')"
+                class="no-zone-trigger relative z-20 pointer-events-auto px-2 py-1 rounded-lg bg-slate-900/95 hover:bg-cyanGlow/20 text-slate-300 hover:text-cyanGlow border border-slate-700 hover:border-cyanGlow/50 font-mono text-[10px] font-bold transition">
+                BOX/EDIT
+              </button>
+            </div>
+
+            <!-- STOCK & EXPIRY TELEMETRY -->
+            <div class="px-3.5 py-1.5 flex items-center justify-between gap-2 pointer-events-none">
+              <div class="px-2.5 py-1 rounded-lg ${low ? 'bg-amberGlow/15 border border-amberGlow/40 text-amberGlow' : 'bg-slate-900/90 border border-slate-800 text-slate-200'} font-mono text-xs font-bold">
+                ${formatStock(prod.totalPieces, prod.piecesPerBox)}
+              </div>
+              <span class="text-[10px] font-mono ${exp.color} font-semibold">
+                ${exp.label}
+              </span>
+            </div>
+
+            <!-- CARD FOOTER: PRICING & ACTIVE MODE STATUS BADGE -->
+            <div class="px-3.5 py-2.5 mt-1 bg-obsidian/70 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono pointer-events-none">
+              <div>
+                <span class="text-cyanGlow font-bold">₹${prod.sellPricePerPiece}</span><span class="text-slate-500 text-[10px]">/pc</span>
+                <span class="text-slate-600 mx-1">•</span>
+                <span class="text-slate-300">₹${prod.sellPricePerBox}</span><span class="text-slate-500 text-[10px]">/box(${prod.piecesPerBox})</span>
+              </div>
+
+              ${isDirect
+                ? `<span class="px-2 py-0.5 rounded-md bg-amberGlow/20 text-amberGlow border border-amberGlow/40 font-extrabold text-[10px]">DIRECT ±1</span>`
+                : (inCart
+                    ? `<span class="px-2 py-0.5 rounded-md bg-cyanGlow text-obsidian font-extrabold text-[11px] shadow-[0_0_10px_rgba(0,245,212,0.5)]">IN BILL: ${cartLabel}</span>`
+                    : `<span class="text-[10px] text-slate-500">BILL ±1</span>`)
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setFilter(filter) {
+      state.activeFilter = filter;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? 'filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-cyanGlow/20 text-cyanGlow border border-cyanGlow/40'
+          : 'filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+      });
+      renderProducts();
+    }
+
+    /*************************************************************************
+     * PRODUCT DRAWER: BULK BOXES, RESTOCKING & SKU EDITING
+     *************************************************************************/
+    function openProductDrawer(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      state.activeDrawerProductId = productId;
+
+      document.getElementById('drawer-icon').textContent = prod.icon || '📦';
+      document.getElementById('drawer-sku-id').textContent = `${prod.id} • 1 BOX = ${prod.piecesPerBox} PCS`;
+      document.getElementById('drawer-title').textContent = prod.name;
+      document.getElementById('drawer-stock-summary').textContent = `Warehouse Stock: ${formatStock(prod.totalPieces, prod.piecesPerBox)} (${prod.totalPieces} total pcs)`;
+      document.getElementById('drawer-box-price-tag').textContent = `₹${prod.sellPricePerBox} / Box`;
+
+      const inCart = state.cart[productId] || { boxes: 0, pieces: 0 };
+      document.getElementById('drawer-in-cart-status').textContent = `Currently in customer bill: ${inCart.boxes} Box(es) + ${inCart.pieces} Pc(s)`;
+
+      // Populate Edit Fields
+      document.getElementById('edit-name').value = prod.name;
+      document.getElementById('edit-ppb').value = prod.piecesPerBox;
+      document.getElementById('edit-icon').value = prod.icon || '📦';
+      document.getElementById('edit-buy-box').value = prod.buyPricePerBox;
+      document.getElementById('edit-sell-box').value = prod.sellPricePerBox;
+      document.getElementById('edit-sell-pc').value = prod.sellPricePerPiece;
+      document.getElementById('edit-expiry').value = prod.expiryDate || '';
+      document.getElementById('restock-boxes-input').value = '';
+      document.getElementById('restock-pieces-input').value = '';
+
+      const backdrop = document.getElementById('product-drawer-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeProductDrawer() {
+      const backdrop = document.getElementById('product-drawer-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+      state.activeDrawerProductId = null;
+    }
+
+    function adjustDrawerCartBoxes(boxDelta) {
+      const prod = state.products.find(p => p.id === state.activeDrawerProductId);
+      if (!prod) return;
+
+      if (!state.cart[prod.id]) state.cart[prod.id] = { boxes: 0, pieces: 0 };
+      const entry = state.cart[prod.id];
+      const newBoxes = entry.boxes + boxDelta;
+
+      if (newBoxes < 0) {
+        showToast('Cannot reduce bill boxes below 0', 'amber');
+        return;
+      }
+
+      const requestedTotalPieces = (newBoxes * prod.piecesPerBox) + entry.pieces;
+      if (requestedTotalPieces > prod.totalPieces) {
+        showToast(`Insufficient Stock (${formatStock(prod.totalPieces, prod.piecesPerBox)} available)`, 'crimson');
+        return;
+      }
+
+      entry.boxes = newBoxes;
+      if (entry.boxes === 0 && entry.pieces === 0) {
+        delete state.cart[prod.id];
+      }
+
+      openProductDrawer(prod.id);
+      renderProducts();
+      renderCart();
+      showToast(`Bill Updated: ${boxDelta > 0 ? '+' : ''}${boxDelta} Box (${prod.name})`, 'cyan');
+    }
+
+    function adjustDrawerShelfBoxes(boxDelta) {
+      const prod = state.products.find(p => p.id === state.activeDrawerProductId);
+      if (!prod) return;
+
+      const pieceDelta = boxDelta * prod.piecesPerBox;
+      const before = prod.totalPieces;
+      if (pieceDelta < 0 && before + pieceDelta < 0) {
+        showToast(`Cannot subtract ${Math.abs(boxDelta)} Box — only ${formatStock(before, prod.piecesPerBox)} on shelf!`, 'crimson');
+        return;
+      }
+
+      const after = Math.max(0, before + pieceDelta);
+      prod.totalPieces = after;
+
+      recordStockMovement({
+        productId: prod.id,
+        productName: prod.name,
+        action: boxDelta > 0 ? 'BOX RESTOCK' : 'DIRECT -BOX',
+        category: boxDelta > 0 ? 'RESTOCK' : 'DIRECT',
+        deltaText: `${boxDelta > 0 ? '+' : ''}${boxDelta} Box (${pieceDelta > 0 ? '+' : ''}${pieceDelta} Pcs)`,
+        beforePieces: before,
+        afterPieces: after,
+        piecesPerBox: prod.piecesPerBox
+      });
+
+      openProductDrawer(prod.id);
+      renderAll();
+      showToast(`Shelf Stock Updated: ${boxDelta > 0 ? '+' : ''}${boxDelta} Box (${prod.name})`, boxDelta > 0 ? 'amber' : 'crimson');
+    }
+
+    function applyDrawerRestock() {
+      const prod = state.products.find(p => p.id === state.activeDrawerProductId);
+      if (!prod) return;
+
+      const addBoxes = parseInt(document.getElementById('restock-boxes-input').value || '0', 10);
+      const addPieces = parseInt(document.getElementById('restock-pieces-input').value || '0', 10);
+      const totalAdd = (Math.max(0, addBoxes) * prod.piecesPerBox) + Math.max(0, addPieces);
+
+      if (totalAdd <= 0) {
+        showToast('Enter boxes or pieces to restock', 'amber');
+        return;
+      }
+
+      const before = prod.totalPieces;
+      prod.totalPieces += totalAdd;
+
+      recordStockMovement({
+        productId: prod.id,
+        productName: prod.name,
+        action: 'BOX RESTOCK',
+        category: 'RESTOCK',
+        deltaText: `+${formatStock(totalAdd, prod.piecesPerBox)}`,
+        beforePieces: before,
+        afterPieces: prod.totalPieces,
+        piecesPerBox: prod.piecesPerBox
+      });
+
+      openProductDrawer(prod.id); // Refresh drawer labels
+      renderAll();
+      showToast(`Restocked +${formatStock(totalAdd, prod.piecesPerBox)} into ${prod.name}`, 'amber');
+    }
+
+    function saveSkuDetails(e) {
+      e.preventDefault();
+      const prod = state.products.find(p => p.id === state.activeDrawerProductId);
+      if (!prod) return;
+
+      prod.name = document.getElementById('edit-name').value.trim();
+      prod.piecesPerBox = Math.max(1, parseInt(document.getElementById('edit-ppb').value, 10));
+      prod.icon = document.getElementById('edit-icon').value.trim() || '📦';
+      prod.buyPricePerBox = parseFloat(document.getElementById('edit-buy-box').value);
+      prod.sellPricePerBox = parseFloat(document.getElementById('edit-sell-box').value);
+      prod.sellPricePerPiece = parseFloat(document.getElementById('edit-sell-pc').value);
+      prod.expiryDate = document.getElementById('edit-expiry').value;
+
+      saveState();
+      closeProductDrawer();
+      renderAll();
+      showToast(`Updated SKU Specs: ${prod.name}`, 'cyan');
+    }
+
+    /*************************************************************************
+     * ADD NEW SKU MODAL
+     *************************************************************************/
+    function openNewSkuModal() {
+      const m = document.getElementById('new-sku-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeNewSkuModal() {
+      const m = document.getElementById('new-sku-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function createNewSku(e) {
+      e.preventDefault();
+      const ppb = Math.max(1, parseInt(document.getElementById('new-ppb').value, 10));
+      const boxes = Math.max(0, parseInt(document.getElementById('new-boxes').value, 10));
+      const initialPieces = boxes * ppb;
+      const newProd = {
+        id: `SKU-${101 + state.products.length}`,
+        name: document.getElementById('new-name').value.trim(),
+        icon: document.getElementById('new-icon').value.trim() || '📦',
+        photoUrl: document.getElementById('new-photo-url').value.trim(),
+        piecesPerBox: ppb,
+        totalPieces: initialPieces,
+        buyPricePerBox: parseFloat(document.getElementById('new-buy-box').value),
+        sellPricePerBox: parseFloat(document.getElementById('new-sell-box').value),
+        sellPricePerPiece: parseFloat(document.getElementById('new-sell-pc').value),
+        expiryDate: document.getElementById('new-expiry').value
+      };
+
+      state.products.unshift(newProd);
+      if (initialPieces > 0) {
+        recordStockMovement({
+          productId: newProd.id,
+          productName: newProd.name,
+          action: 'BOX RESTOCK',
+          category: 'RESTOCK',
+          deltaText: `+${boxes} Boxes (Initial SKU)`,
+          beforePieces: 0,
+          afterPieces: initialPieces,
+          piecesPerBox: ppb
+        });
+      }
+      saveState();
+      closeNewSkuModal();
+      renderAll();
+      showToast(`Registered ${newProd.name} (${boxes} Boxes)`, 'cyan');
+    }
+
+    /*************************************************************************
+     * DUAL VOICE + HINGLISH/ENGLISH NLP COMMAND PARSER
+     *************************************************************************/
+    let recognition = null;
+    let isRecording = false;
+
+    function toggleVoiceRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Browser mic unavailable — use Voice Sim chips or type command!', 'amber');
+        return;
+      }
+
+      if (isRecording && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        document.getElementById('mic-btn').classList.add('mic-recording');
+        showToast('Listening... Speak Hinglish or English command', 'crimson');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('command-input').value = transcript;
+        handleSearchOrCommand(transcript, true);
+      };
+
+      recognition.onerror = () => {
+        showToast('Voice capture interrupted — try Voice Sim chip', 'amber');
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        document.getElementById('mic-btn').classList.remove('mic-recording');
+      };
+
+      recognition.start();
+    }
+
+    function simulateVoice(phrase) {
+      const input = document.getElementById('command-input');
+      input.value = phrase;
+      handleSearchOrCommand(phrase, true);
+    }
+
+    function clearCommandInput() {
+      const input = document.getElementById('command-input');
+      input.value = '';
+      state.searchQuery = '';
+      document.getElementById('clear-cmd-btn').classList.add('hidden');
+      renderProducts();
+    }
+
+    function handleSearchOrCommand(rawText, executeAction) {
+      const text = rawText.trim();
+      const clrBtn = document.getElementById('clear-cmd-btn');
+      if (text.length > 0) clrBtn.classList.remove('hidden');
+      else clrBtn.classList.add('hidden');
+
+      if (!executeAction) {
+        state.searchQuery = text;
+        renderProducts();
+        return;
+      }
+
+      if (!text) return;
+      const lower = text.toLowerCase();
+
+      // Detect intent: restock vs direct stock subtract vs bill add
+      const isRestock = /\b(restock|inward|stock\s*aya|kharida|purchase)\b/.test(lower);
+      const isDirectMinus = /\b(stock\s*minus|minus|nikalo|kam\s*karo|deduct\s*stock)\b/.test(lower);
+      const isDirectPlus = /\b(stock\s*plus|stock\s*add)\b/.test(lower);
+      // Extract quantity
+      const qtyMatch = lower.match(/(\d+)/);
+      const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
+      // Extract unit: box vs piece
+      const isBox = /\b(box|boxes|dibba|dabba|bundle)\b/.test(lower);
+
+      // Find matching product by keyword overlap
+      const cleanedWords = lower
+        .replace(/\b(add|to|bill|restock|inward|stock|aya|minus|plus|nikalo|kam|karo|box|boxes|dibba|piece|pieces|pcs|mein|dalo|\d+)\b/g, '')
+        .trim()
+        .split(/\s+/)
+        .filter(w => w.length > 1);
+
+      let matchedProd = null;
+      let bestScore = 0;
+
+      state.products.forEach(p => {
+        const pName = p.name.toLowerCase();
+        let score = 0;
+        cleanedWords.forEach(w => {
+          if (pName.includes(w)) score += w.length;
+        });
+        if (score > bestScore) {
+          bestScore = score;
+          matchedProd = p;
+        }
+      });
+
+      if (!matchedProd) {
+        state.searchQuery = text;
+        renderProducts();
+        showToast(`Filtered grid for "${text}"`, 'cyan');
+        return;
+      }
+
+      if (isRestock || isDirectPlus) {
+        const addedPieces = isBox ? qty * matchedProd.piecesPerBox : qty;
+        const before = matchedProd.totalPieces;
+        matchedProd.totalPieces += addedPieces;
+        recordStockMovement({
+          productId: matchedProd.id,
+          productName: matchedProd.name,
+          action: 'VOICE UPDATE',
+          category: 'RESTOCK',
+          deltaText: `+${formatStock(addedPieces, matchedProd.piecesPerBox)} (Voice)`,
+          beforePieces: before,
+          afterPieces: matchedProd.totalPieces,
+          piecesPerBox: matchedProd.piecesPerBox
+        });
+        state.searchQuery = '';
+        renderAll();
+        showToast(`VOICE RESTOCK: +${formatStock(addedPieces, matchedProd.piecesPerBox)} (${matchedProd.name})`, 'amber');
+      } else if (isDirectMinus) {
+        const subPieces = isBox ? qty * matchedProd.piecesPerBox : qty;
+        const before = matchedProd.totalPieces;
+        const after = Math.max(0, before - subPieces);
+        matchedProd.totalPieces = after;
+        recordStockMovement({
+          productId: matchedProd.id,
+          productName: matchedProd.name,
+          action: 'VOICE UPDATE',
+          category: 'DIRECT',
+          deltaText: `-${formatStock(before - after, matchedProd.piecesPerBox)} (Voice Direct)`,
+          beforePieces: before,
+          afterPieces: after,
+          piecesPerBox: matchedProd.piecesPerBox
+        });
+        state.searchQuery = '';
+        renderAll();
+        showToast(`VOICE STOCK DEDUCT: -${formatStock(before - after, matchedProd.piecesPerBox)} (${matchedProd.name})`, 'crimson');
+      } else {
+        // Add to active customer bill
+        if (!state.cart[matchedProd.id]) state.cart[matchedProd.id] = { boxes: 0, pieces: 0 };
+        const entry = state.cart[matchedProd.id];
+        const currentCartPcs = (entry.boxes * matchedProd.piecesPerBox) + entry.pieces;
+        const requestedPcs = isBox ? qty * matchedProd.piecesPerBox : qty;
+
+        if (currentCartPcs + requestedPcs > matchedProd.totalPieces) {
+          showToast(`Insufficient stock for ${matchedProd.name}!`, 'crimson');
+          return;
+        }
+
+        if (isBox) {
+          entry.boxes += qty;
+        } else {
+          entry.pieces += qty;
+          if (entry.pieces >= matchedProd.piecesPerBox) {
+            entry.boxes += Math.floor(entry.pieces / matchedProd.piecesPerBox);
+            entry.pieces = entry.pieces % matchedProd.piecesPerBox;
+          }
+        }
+
+        state.searchQuery = '';
+        renderAll();
+        showToast(`ADDED TO BILL: ${qty} ${isBox ? 'Box' : 'Pc'} ${matchedProd.name}`, 'cyan');
+      }
+    }
+
+    /*************************************************************************
+     * LIVE BILL CART & GENERATION
+     *************************************************************************/
+    function toggleProfitShield() {
+      state.showProfit = !state.showProfit;
+      const row = document.getElementById('cart-profit-row');
+      const label = document.getElementById('profit-hud-label');
+      if (state.showProfit) {
+        row.classList.remove('hidden');
+        row.classList.add('flex');
+        label.textContent = 'MARGIN: VISIBLE';
+      } else {
+        row.classList.add('hidden');
+        row.classList.remove('flex');
+        label.textContent = 'MARGIN: HIDDEN';
+      }
+      renderProducts();
+      renderTopKpiStrip();
+    }
+
+    function renderTopKpiStrip() {
+      const activeBills = state.bills.filter(b => b.status === 'ACTIVE');
+      const liveRev = activeBills.reduce((s, b) => s + b.totalRevenue, 0);
+      const liveProf = activeBills.reduce((s, b) => s + b.totalProfit, 0);
+      const stockVal = state.products.reduce((acc, p) => acc + (p.totalPieces * (p.buyPricePerBox / p.piecesPerBox)), 0);
+      const alertCount = state.products.filter(p => isLowStock(p) || getExpiryStatus(p.expiryDate).isUrgent).length;
+
+      document.getElementById('top-kpi-rev').textContent = `₹${liveRev.toLocaleString('en-IN')}`;
+      document.getElementById('top-kpi-profit').textContent = state.showProfit
+        ? `₹${liveProf.toLocaleString('en-IN')}`
+        : '•••• (SHIELDED)';
+      document.getElementById('top-kpi-stock').textContent = `₹${Math.round(stockVal).toLocaleString('en-IN')}`;
+      document.getElementById('top-kpi-alerts').textContent = `${alertCount} ALERT${alertCount !== 1 ? 'S' : ''}`;
+    }
+
+    function clearCart() {
+      state.cart = {};
+      renderProducts();
+      renderCart();
+      showToast('Draft Cart Cleared', 'amber');
+    }
+
+    function removeCartLine(productId) {
+      delete state.cart[productId];
+      renderProducts();
+      renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items-container');
+      document.getElementById('next-bill-id').textContent = `NEXT INVOICE: #INV-${1001 + state.bills.length}`;
+
+      const keys = Object.keys(state.cart);
+      if (keys.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center space-y-2 border border-dashed border-slate-800 rounded-2xl">
+            <div class="text-2xl opacity-60">⚡</div>
+            <p class="font-mono text-xs text-slate-400">CART STANDBY</p>
+            <p class="text-[11px] text-slate-500 px-4">Tap right side of any card for +1 Pc, or hold card to add full Boxes.</p>
+          </div>`;
+        document.getElementById('cart-total-units').textContent = '0 Boxes, 0 Pcs';
+        document.getElementById('cart-grand-total').textContent = '₹0';
+        document.getElementById('cart-net-profit').textContent = '₹0';
+        return;
+      }
+
+      let totalBoxes = 0;
+      let totalPieces = 0;
+      let grandRevenue = 0;
+      let grandProfit = 0;
+
+      container.innerHTML = keys.map(pid => {
+        const prod = state.products.find(p => p.id === pid);
+        const item = state.cart[pid];
+        if (!prod) return '';
+
+        const linePieces = (item.boxes * prod.piecesPerBox) + item.pieces;
+        const unitCost = prod.buyPricePerBox / prod.piecesPerBox;
+        const lineRev = (item.boxes * prod.sellPricePerBox) + (item.pieces * prod.sellPricePerPiece);
+        const lineProfit = lineRev - (linePieces * unitCost);
+
+        totalBoxes += item.boxes;
+        totalPieces += item.pieces;
+        grandRevenue += lineRev;
+        grandProfit += lineProfit;
+
+        return `
+          <div class="bg-obsidian/90 rounded-xl p-2.5 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">${prod.icon}</span>
+                <span class="font-display font-bold text-xs text-white truncate">${prod.name}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1 font-mono text-[11px]">
+                ${item.boxes > 0 ? `<span class="px-1.5 py-0.2 rounded bg-cyanGlow/15 text-cyanGlow">${item.boxes} Box</span>` : ''}
+                ${item.pieces > 0 ? `<span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-200">${item.pieces} Pc</span>` : ''}
+                <span class="text-slate-500">(${linePieces} total)</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-sm text-cyanGlow">₹${Math.round(lineRev)}</span>
+              <button onclick="removeCartLine('${pid}')" class="w-6 h-6 rounded-lg bg-slate-900 hover:bg-crimsonGlow/20 text-slate-500 hover:text-crimsonGlow text-xs flex items-center justify-center transition">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cart-total-units').textContent = `${totalBoxes} Box${totalBoxes !== 1 ? 'es' : ''}, ${totalPieces} Pc${totalPieces !== 1 ? 's' : ''}`;
+      document.getElementById('cart-grand-total').textContent = `₹${Math.round(grandRevenue)}`;
+      document.getElementById('cart-net-profit').textContent = `₹${Math.round(grandProfit)}`;
+    }
+
+    function generateAndLockBill() {
+      const keys = Object.keys(state.cart);
+      if (keys.length === 0) {
+        showToast('Add items to the active bill first!', 'amber');
+        return;
+      }
+
+      const nextInvoiceId = `INV-${1001 + state.bills.length}`;
+      let totalRevenue = 0;
+      let totalProfit = 0;
+      const billItems = [];
+
+      keys.forEach(pid => {
+        const prod = state.products.find(p => p.id === pid);
+        const item = state.cart[pid];
+        if (!prod) return;
+
+        const beforePieces = prod.totalPieces;
+        const totalDeducted = (item.boxes * prod.piecesPerBox) + item.pieces;
+        prod.totalPieces = Math.max(0, prod.totalPieces - totalDeducted);
+
+        recordStockMovement({
+          productId: prod.id,
+          productName: prod.name,
+          action: 'BILL DEDUCT',
+          category: 'BILL',
+          deltaText: `-${formatStock(totalDeducted, prod.piecesPerBox)} (#${nextInvoiceId})`,
+          beforePieces,
+          afterPieces: prod.totalPieces,
+          piecesPerBox: prod.piecesPerBox
+        });
+
+        const unitCost = prod.buyPricePerBox / prod.piecesPerBox;
+        const revenue = (item.boxes * prod.sellPricePerBox) + (item.pieces * prod.sellPricePerPiece);
+        const profit = revenue - (totalDeducted * unitCost);
+
+        totalRevenue += revenue;
+        totalProfit += profit;
+
+        billItems.push({
+          productId: prod.id,
+          name: prod.name,
+          boxesSold: item.boxes,
+          piecesSold: item.pieces,
+          piecesPerBoxSnapshot: prod.piecesPerBox,
+          totalPiecesDeducted: totalDeducted,
+          revenue: Math.round(revenue),
+          profit: Math.round(profit)
+        });
+      });
+
+      const phoneRaw = document.getElementById('customer-phone').value.replace(/\D/g, '');
+      const newBill = {
+        billId: nextInvoiceId,
+        timestamp: new Date().toISOString(),
+        customerPhone: phoneRaw,
+        status: 'ACTIVE',
+        stockRestored: false,
+        items: billItems,
+        totalRevenue: Math.round(totalRevenue),
+        totalProfit: Math.round(totalProfit)
+      };
+
+      state.bills.unshift(newBill);
+      state.cart = {};
+      state.lastGeneratedBill = newBill;
+      document.getElementById('customer-phone').value = '';
+
+      saveState();
+      renderAll();
+      openReceiptModal(newBill);
+      triggerHaptic(40);
+    }
+
+    /*************************************************************************
+     * DIGITAL RECEIPT & WHATSAPP FORMATTING
+     *************************************************************************/
+    function buildReceiptText(bill) {
+      const dateStr = new Date(bill.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      const lines = bill.items.map(it => {
+        const qtyDesc = [
+          it.boxesSold > 0 ? `${it.boxesSold} Box` : '',
+          it.piecesSold > 0 ? `${it.piecesSold} Pc` : ''
+        ].filter(Boolean).join(' + ');
+        return `• ${it.name}\n  ${qtyDesc} (${it.totalPiecesDeducted} pcs) — ₹${it.revenue}`;
+      }).join('\n');
+
+      return `⚡ *AXETUNE // STOCK-OS RECEIPT*\nInvoice: *${bill.billId}*\nDate: ${dateStr}\n--------------------------------\n${lines}\n--------------------------------\n*GRAND TOTAL: ₹${bill.totalRevenue}*\nStatus: ${bill.status}\nThank you for shopping with us!`;
+    }
+
+    function openReceiptModal(bill) {
+      state.lastGeneratedBill = bill;
+      document.getElementById('receipt-preview-box').textContent = buildReceiptText(bill);
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyReceiptText() {
+      const text = document.getElementById('receipt-preview-box').textContent;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Receipt Copied to Clipboard!', 'cyan');
+    }
+
+    function shareReceiptWhatsApp() {
+      if (!state.lastGeneratedBill) return;
+      const text = encodeURIComponent(buildReceiptText(state.lastGeneratedBill));
+      const phone = state.lastGeneratedBill.customerPhone ? `91${state.lastGeneratedBill.customerPhone}` : '';
+      const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+      window.open(url, '_blank');
+    }
+
+    /*************************************************************************
+     * BILL LEDGER & SAFE IDEMPOTENT STOCK ROLLBACK
+     *************************************************************************/
+    function cancelBillAndRestoreStock(billId) {
+      const bill = state.bills.find(b => b.billId === billId);
+      // Idempotency guard: prevent double stock restoration
+      if (!bill || bill.status === 'CANCELLED' || bill.stockRestored) {
+        showToast('Bill already voided & stock restored', 'amber');
+        return;
+      }
+
+      bill.items.forEach(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          const beforePieces = prod.totalPieces;
+          prod.totalPieces += item.totalPiecesDeducted;
+          recordStockMovement({
+            productId: prod.id,
+            productName: prod.name,
+            action: 'VOID RESTORE',
+            category: 'BILL',
+            deltaText: `+${formatStock(item.totalPiecesDeducted, prod.piecesPerBox)} (Void #${bill.billId})`,
+            beforePieces,
+            afterPieces: prod.totalPieces,
+            piecesPerBox: prod.piecesPerBox
+          });
+        }
+      });
+
+      bill.status = 'CANCELLED';
+      bill.stockRestored = true;
+      bill.cancelledAt = new Date().toISOString();
+
+      saveState();
+      renderAll();
+      triggerHaptic(50);
+      showToast(`VOIDED ${bill.billId} — Exact Stock Restored & Logged!`, 'crimson');
+    }
+
+    /*************************************************************************
+     * IMMUTABLE STOCK LOG RENDERING & FILTERING
+     *************************************************************************/
+    function setLogFilter(filter) {
+      state.activeLogFilter = filter;
+      document.querySelectorAll('.log-filter-pill').forEach(btn => {
+        const active = btn.dataset.logfilter === filter;
+        btn.className = active
+          ? 'log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-amberGlow/20 text-amberGlow border border-amberGlow/40'
+          : 'log-filter-pill px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white';
+      });
+      renderStockLogs();
+    }
+
+    function renderStockLogs() {
+      document.getElementById('log-count-badge').textContent = state.stockLogs.length;
+      document.getElementById('log-cnt-all').textContent = state.stockLogs.length;
+      document.getElementById('log-cnt-direct').textContent = state.stockLogs.filter(l => l.category === 'DIRECT').length;
+      document.getElementById('log-cnt-bill').textContent = state.stockLogs.filter(l => l.category === 'BILL').length;
+      document.getElementById('log-cnt-restock').textContent = state.stockLogs.filter(l => l.category === 'RESTOCK').length;
+
+      const container = document.getElementById('stock-log-container');
+      const filtered = state.stockLogs.filter(l => state.activeLogFilter === 'ALL' || l.category === state.activeLogFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="hud-glass rounded-2xl p-8 text-center font-mono text-xs text-slate-400">No stock movement entries match this filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(log => {
+        const timeStr = new Date(log.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+        let badgeStyle = 'bg-cyanGlow/15 text-cyanGlow border-cyanGlow/40';
+        if (log.action.includes('DIRECT -') || log.action.includes('BILL DEDUCT')) {
+          badgeStyle = 'bg-crimsonGlow/15 text-crimsonGlow border-crimsonGlow/40';
+        } else if (log.action.includes('RESTOCK') || log.action.includes('DIRECT +')) {
+          badgeStyle = 'bg-amberGlow/15 text-amberGlow border-amberGlow/40';
+        } else if (log.action.includes('VOID')) {
+          badgeStyle = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+        }
+
+        return `
+          <div class="hud-glass rounded-2xl p-3.5 border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-extrabold ${badgeStyle}">${log.action}</span>
+                <span class="font-display font-bold text-sm text-white">${log.productName}</span>
+                <span class="text-[11px] font-mono text-slate-500">${timeStr}</span>
+              </div>
+              <div class="font-mono text-xs text-slate-300">
+                DELTA: <span class="font-bold text-white">${log.deltaText}</span>
+              </div>
+            </div>
+
+            <div class="px-3 py-1.5 rounded-xl bg-obsidian border border-slate-800 font-mono text-xs flex items-center gap-2 shrink-0">
+              <span class="text-slate-400">${log.beforeText}</span>
+              <span class="text-cyanGlow font-bold">→</span>
+              <span class="text-white font-bold">${log.afterText}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * WHATSAPP STOCK DISPATCH & NUMBER SYSTEM (+91 9032310887)
+     *************************************************************************/
+    function normalizeIndianPhone(raw) {
+      const digits = (raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.length === 10) return '91' + digits;
+      if (digits.startsWith('91') && digits.length === 12) return digits;
+      return digits;
+    }
+
+    function openWaDispatchModal(defaultType = 'FULL') {
+      state.waReportType = defaultType;
+      const input = document.getElementById('wa-recipient-input');
+      input.value = state.waRecipient;
+      handleWaRecipientChange(state.waRecipient);
+      selectWaReportType(defaultType);
+
+      const modal = document.getElementById('wa-dispatch-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeWaDispatchModal() {
+      const modal = document.getElementById('wa-dispatch-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleWaRecipientChange(val) {
+      const normalized = normalizeIndianPhone(val);
+      state.waRecipient = normalized || val.trim();
+      const badge = document.getElementById('wa-formatted-badge');
+      if (normalized.length >= 12) {
+        badge.textContent = `TARGET: +${normalized.slice(0, 2)} ${normalized.slice(2)}`;
+        badge.className = 'text-[10px] font-mono text-emerald-400 font-bold';
+      } else {
+        badge.textContent = 'ENTER 10-DIGIT NUMBER';
+        badge.className = 'text-[10px] font-mono text-amberGlow';
+      }
+      saveState();
+    }
+
+    function applyWaPreset(number, label) {
+      const input = document.getElementById('wa-recipient-input');
+      input.value = '+91 ' + number;
+      handleWaRecipientChange(input.value);
+      showToast(`Recipient set to ${label} (+91 ${number})`, 'cyan');
+    }
+
+    function selectWaReportType(type) {
+      state.waReportType = type;
+      ['FULL', 'ALERT', 'LOG'].forEach(t => {
+        const btn = document.getElementById(`wa-type-${t}`);
+        if (t === type) {
+          btn.className = 'wa-type-btn py-2 px-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-mono font-bold text-[11px] transition';
+        } else {
+          btn.className = 'wa-type-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-400 border border-slate-800 hover:text-white font-mono font-bold text-[11px] transition';
+        }
+      });
+      document.getElementById('wa-preview-box').textContent = buildWaDispatchPayload(type);
+    }
+
+    function buildWaDispatchPayload(type) {
+      const nowStr = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      const header = `⚡ *${AXETUNE_SENDER_DISPLAY}*\n🕒 ${nowStr}\n--------------------------------\n`;
+
+      if (type === 'FULL') {
+        let totalCostVal = 0;
+        const lines = state.products.map((p, idx) => {
+          const unitCost = p.buyPricePerBox / p.piecesPerBox;
+          totalCostVal += p.totalPieces * unitCost;
+          return `${idx + 1}. *${p.name}* (${p.id})\n   Stock: *${formatStock(p.totalPieces, p.piecesPerBox)}* (${p.totalPieces} pcs)`;
+        }).join('\n');
+        return `${header}📦 *FULL LIVE STOCK SHEET*\n\n${lines}\n--------------------------------\n💰 *Total Stock Valuation:* ₹${Math.round(totalCostVal).toLocaleString('en-IN')}\n_Sent via AXETUNE // STOCK-OS_`;
+      }
+
+      if (type === 'ALERT') {
+        const urgent = state.products.filter(p => isLowStock(p) || getExpiryStatus(p.expiryDate).isUrgent);
+        if (urgent.length === 0) {
+          return `${header}✅ *LOW STOCK & EXPIRY RADAR*\nAll inventory SKUs are healthy! Zero low-stock or expiry alerts right now.`;
+        }
+        const lines = urgent.map((p, idx) => {
+          const flags = [];
+          if (isLowStock(p)) flags.push(`LOW: ${formatStock(p.totalPieces, p.piecesPerBox)}`);
+          const exp = getExpiryStatus(p.expiryDate);
+          if (exp.isUrgent) flags.push(exp.label);
+          return `${idx + 1}. *${p.name}* — [${flags.join(' | ')}]`;
+        }).join('\n');
+        return `${header}🚨 *LOW STOCK & EXPIRY ALERT*\n\n${lines}\n--------------------------------\nPlease review & restock soon.`;
+      }
+
+      // 'LOG': Last 10 stock updates
+      const recent = state.stockLogs.slice(0, 10);
+      const lines = recent.map((l, idx) => {
+        const t = new Date(l.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        return `${idx + 1}. [${t}] *${l.action}* — ${l.productName}\n   ${l.deltaText} (${l.beforeText} → *${l.afterText}*)`;
+      }).join('\n');
+      return `${header}📋 *RECENT STOCK CHANGES LOG (LAST ${recent.length})*\n\n${lines}\n--------------------------------\n_100% Audit-Logged by AXETUNE_`;
+    }
+
+    function copyWaDispatchText() {
+      const text = document.getElementById('wa-preview-box').textContent;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('WhatsApp Stock Report Copied!', 'cyan');
+    }
+
+    function fireWaDispatch() {
+      const phone = normalizeIndianPhone(document.getElementById('wa-recipient-input').value);
+      if (phone.length < 10) {
+        showToast('Enter a valid recipient WhatsApp number first!', 'crimson');
+        return;
+      }
+      const text = encodeURIComponent(document.getElementById('wa-preview-box').textContent);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+      showToast(`Launched WhatsApp Dispatch to +${phone}`, 'cyan');
+    }
+
+    function renderBillsLedger() {
+      document.getElementById('bill-count-badge').textContent = state.bills.length;
+      const container = document.getElementById('bills-list-container');
+
+      const activeBills = state.bills.filter(b => b.status === 'ACTIVE');
+      const totalRev = activeBills.reduce((acc, b) => acc + b.totalRevenue, 0);
+      const totalProf = activeBills.reduce((acc, b) => acc + b.totalProfit, 0);
+
+      document.getElementById('ledger-total-rev').textContent = `₹${totalRev}`;
+      document.getElementById('ledger-total-profit').textContent = `₹${totalProf}`;
+
+      if (state.bills.length === 0) {
+        container.innerHTML = `<div class="col-span-full hud-glass rounded-2xl p-8 text-center font-mono text-xs text-slate-400">No invoices generated yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.bills.map(bill => {
+        const isCancelled = bill.status === 'CANCELLED';
+        const timeLabel = new Date(bill.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+        return `
+          <div class="hud-glass rounded-2xl p-4 border ${isCancelled ? 'border-crimsonGlow/40 opacity-75' : 'border-slate-800'} flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+                <div>
+                  <span class="font-mono font-extrabold text-sm ${isCancelled ? 'line-through text-crimsonGlow' : 'text-cyanGlow'}">${bill.billId}</span>
+                  <span class="text-[11px] font-mono text-slate-400 ml-2">${timeLabel}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold ${
+                  isCancelled ? 'bg-crimsonGlow/20 text-crimsonGlow border border-crimsonGlow/40' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                }">
+                  ${isCancelled ? 'VOID // STOCK RESTORED' : 'ACTIVE'}
+                </span>
+              </div>
+
+              <div class="mt-2.5 space-y-1.5">
+                ${bill.items.map(it => `
+                  <div class="flex justify-between text-xs font-mono ${isCancelled ? 'line-through text-slate-500' : 'text-slate-300'}">
+                    <span>${it.name} (${it.boxesSold > 0 ? it.boxesSold + 'B ' : ''}${it.piecesSold > 0 ? it.piecesSold + 'P' : ''})</span>
+                    <span>₹${it.revenue}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
+              <div class="font-mono">
+                <span class="text-xs text-slate-400">TOTAL:</span>
+                <span class="font-bold text-base ${isCancelled ? 'line-through text-slate-500' : 'text-white'}">₹${bill.totalRevenue}</span>
+                ${!isCancelled ? `<span class="text-[11px] text-amberGlow ml-2">(+₹${bill.totalProfit} profit)</span>` : ''}
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick='openReceiptModal(${JSON.stringify(bill).replace(/'/g, "&#39;")})'
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyanGlow border border-slate-700 font-mono text-[11px]">
+                  RECEIPT
+                </button>
+                ${!isCancelled ? `
+                  <button onclick="cancelBillAndRestoreStock('${bill.billId}')"
+                    class="px-3 py-1.5 rounded-xl bg-crimsonGlow/15 hover:bg-crimsonGlow/30 text-crimsonGlow border border-crimsonGlow/50 font-mono font-bold text-[11px] transition">
+                    CANCEL BILL
+                  </button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * ANALYTICS HUD, WEEKLY CANVAS GRAPH & EXPIRY/LOW-STOCK RADAR
+     *************************************************************************/
+    function renderAnalytics() {
+      const activeBills = state.bills.filter(b => b.status === 'ACTIVE');
+      const liveRev = activeBills.reduce((s, b) => s + b.totalRevenue, 0);
+      const liveProf = activeBills.reduce((s, b) => s + b.totalProfit, 0);
+
+      // Baseline historical weekly days + live today telemetry
+      const baseWeekRev = 14200 + liveRev;
+      const baseWeekProf = 2640 + liveProf;
+      const marginPct = baseWeekRev > 0 ? Math.round((baseWeekProf / baseWeekRev) * 100) : 0;
+
+      const stockValuation = state.products.reduce((acc, p) => {
+        const unitCost = p.buyPricePerBox / p.piecesPerBox;
+        return acc + (p.totalPieces * unitCost);
+      }, 0);
+
+      const radarItems = state.products.filter(p => isLowStock(p) || getExpiryStatus(p.expiryDate).isUrgent);
+
+      document.getElementById('kpi-week-rev').textContent = `₹${baseWeekRev.toLocaleString('en-IN')}`;
+      document.getElementById('kpi-week-profit').textContent = `₹${baseWeekProf.toLocaleString('en-IN')}`;
+      document.getElementById('kpi-margin-pct').textContent = `Avg Margin: ${marginPct}%`;
+      document.getElementById('kpi-stock-val').textContent = `₹${Math.round(stockValuation).toLocaleString('en-IN')}`;
+      document.getElementById('kpi-total-skus').textContent = `${state.products.length} Active SKUs`;
+      document.getElementById('kpi-alerts-count').textContent = radarItems.length;
+
+      // Render Radar List
+      const radarContainer = document.getElementById('radar-list');
+      if (radarItems.length === 0) {
+        radarContainer.innerHTML = `<div class="p-6 text-center font-mono text-xs text-emerald-400 border border-emerald-500/20 rounded-xl">✓ All SKUs healthy. Zero expiry or low-stock alerts.</div>`;
+      } else {
+        radarContainer.innerHTML = radarItems.map(p => {
+          const low = isLowStock(p);
+          const exp = getExpiryStatus(p.expiryDate);
+          return `
+            <div class="bg-obsidian/90 rounded-xl p-3 border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span>${p.icon}</span>
+                  <span class="font-display font-bold text-xs text-white">${p.name}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1 font-mono text-[10px]">
+                  ${low ? `<span class="px-1.5 py-0.2 rounded bg-amberGlow/20 text-amberGlow">LOW: ${formatStock(p.totalPieces, p.piecesPerBox)}</span>` : ''}
+                  ${exp.isUrgent ? `<span class="px-1.5 py-0.2 rounded bg-crimsonGlow/20 text-crimsonGlow">${exp.label}</span>` : ''}
+                </div>
+              </div>
+              <button onclick="orderSingleSupplier('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-cyanGlow/15 hover:bg-cyanGlow/25 text-cyanGlow border border-cyanGlow/40 font-mono text-[10px] font-bold">
+                + REORDER
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      drawWeeklyChart(liveRev, liveProf);
+    }
+
+    function drawWeeklyChart(todayRev, todayProf) {
+      const canvas = document.getElementById('weekly-chart');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'TODAY'];
+      const revData = [2100, 1850, 2600, 2200, 2950, 2500, Math.max(950, todayRev)];
+      const profData = [380, 320, 490, 410, 560, 480, Math.max(180, todayProf)];
+
+      const maxVal = Math.max(...revData) * 1.18;
+      const padL = 44, padR = 16, padT = 16, padB = 28;
+      const chartW = rect.width - padL - padR;
+      const chartH = rect.height - padT - padB;
+
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      // Horizontal Grid Lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748B';
+
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (chartH / 4) * i;
+        const val = Math.round(maxVal - (maxVal / 4) * i);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + chartW, y);
+        ctx.stroke();
+        ctx.fillText(`₹${val}`, 4, y + 3);
+      }
+
+      const groupW = chartW / days.length;
+      const barW = Math.min(18, groupW * 0.28);
+
+      days.forEach((day, idx) => {
+        const centerX = padL + groupW * idx + groupW / 2;
+
+        // Revenue Bar
+        const revH = (revData[idx] / maxVal) * chartH;
+        const revY = padT + chartH - revH;
+        ctx.fillStyle = '#00F5D4';
+        ctx.beginPath();
+        ctx.roundRect(centerX - barW - 2, revY, barW, revH, [4, 4, 0, 0]);
+        ctx.fill();
+
+        // Profit Bar
+        const profH = (profData[idx] / maxVal) * chartH;
+        const profY = padT + chartH - profH;
+        ctx.fillStyle = '#FFB703';
+        ctx.beginPath();
+        ctx.roundRect(centerX + 2, profY, barW, profH, [4, 4, 0, 0]);
+        ctx.fill();
+
+        // Day Label
+        ctx.fillStyle = idx === 6 ? '#00F5D4' : '#94A3B8';
+        ctx.textAlign = 'center';
+        ctx.fillText(day, centerX, padT + chartH + 18);
+      });
+    }
+
+    function orderSingleSupplier(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      const msg = encodeURIComponent(`📦 *SUPPLIER RESTOCK ORDER — AXETUNE STORE*\nItem: *${prod.name}* (${prod.id})\nRequired: *5 Boxes* (${5 * prod.piecesPerBox} pcs)\nPlease confirm dispatch & rate.`);
+      window.open(`https://wa.me/?text=${msg}`, '_blank');
+    }
+
+    function sendBulkSupplierOrder() {
+      const lowItems = state.products.filter(isLowStock);
+      if (lowItems.length === 0) {
+        showToast('No low-stock items to reorder right now!', 'cyan');
+        return;
+      }
+      const list = lowItems.map((p, i) => `${i + 1}. *${p.name}* — 5 Boxes`).join('\n');
+      const msg = encodeURIComponent(`📦 *BULK RESTOCK ORDER — AXETUNE STORE*\nPlease send the following low-stock items:\n\n${list}\n\nSend invoice on WhatsApp.`);
+      window.open(`https://wa.me/?text=${msg}`, '_blank');
+    }
+
+    /*************************************************************************
+     * NAVIGATION & INITIALIZATION
+     *************************************************************************/
+    function switchTab(tabName) {
+      ['pos', 'stocklog', 'bills', 'analytics'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyanGlow text-obsidian shadow-[0_0_12px_rgba(0,245,212,0.4)] whitespace-nowrap';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'nav-tab px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap';
+        }
+      });
+
+      if (tabName === 'analytics') {
+        setTimeout(renderAnalytics, 30);
+      }
+    }
+
+    function renderAll() {
+      updateGithubStatusBadge();
+      renderTopKpiStrip();
+      renderProducts();
+      renderCart();
+      renderStockLogs();
+      renderBillsLedger();
+      renderAnalytics();
+    }
+
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('view-analytics').classList.contains('hidden')) {
+        renderAnalytics();
+      }
+    });
+
+    window.onload = function () {
+      loadState();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
