@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060911">
+<title>BOLSTOCK // OS</title>
+<link rel="manifest" id="mf">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{background:#060911;color:#fff;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.card{background:#0D1421;border:1px solid #1c2638}
+.zone{transition:background .15s}
+.flash-g{animation:fg .5s}.flash-r{animation:fr .5s}
+@keyframes fg{0%{background:rgba(16,185,129,.45)}100%{background:transparent}}
+@keyframes fr{0%{background:rgba(239,68,68,.45)}100%{background:transparent}}
+.badge{position:absolute;pointer-events:none;font-weight:800;font-size:14px;animation:up .9s forwards;z-index:5}
+@keyframes up{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-50px)}}
+.sheet{transform:translateY(100%);transition:transform .25s}.sheet.open{transform:none}
+.pill{white-space:nowrap;padding:.45rem .9rem;border-radius:999px;border:1px solid #1c2638;font-size:12px;font-weight:700;letter-spacing:.05em}
+.pill.on{background:#fff;color:#060911}
+input,select,textarea{background:#060911;border:1px solid #243049;border-radius:.75rem;padding:.75rem;color:#fff;width:100%}
+.btn{border-radius:.85rem;padding:.8rem 1rem;font-weight:800;letter-spacing:.03em}
+.mono{font-family:ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body class="min-h-screen pb-36">
+<header class="sticky top-0 z-30 bg-[#060911]/95 backdrop-blur border-b border-[#1c2638]">
+ <div class="max-w-6xl mx-auto px-4 pt-4 pb-3 space-y-3">
+  <div class="flex items-center justify-between gap-2">
+   <h1 class="text-xl font-black tracking-tight mono">BOLSTOCK <span class="text-emerald-400">//</span> OS</h1>
+   <div class="flex gap-2">
+    <button onclick="openWA()" class="btn bg-emerald-600 !py-2 text-sm">WA</button>
+    <button onclick="openGH()" class="btn bg-[#1c2638] !py-2 text-sm">SYNC</button>
+   </div>
+  </div>
+  <div id="lowBar" class="hidden"></div>
+  <div class="flex gap-2">
+   <input id="cmd" placeholder='Search or command: "Minus 2 Milk", "Add 5 box Oil"' class="text-base" oninput="render()" onkeydown="if(event.key==='Enter'){runCmd(this.value)}">
+   <button id="mic" onclick="voice()" class="btn bg-[#1c2638] text-xl !px-4">🎙</button>
+  </div>
+  <nav class="flex gap-2 overflow-x-auto">
+   <button data-t="stock" class="tab pill on" onclick="tab('stock')">STOCK</button>
+   <button data-t="add" class="tab pill" onclick="tab('add')">+ ADD ITEMS</button>
+   <button data-t="history" class="tab pill" onclick="tab('history')">HISTORY</button>
+   <button data-t="bills" class="tab pill" onclick="tab('bills')">BILLS</button>
+   <button data-t="reports" class="tab pill" onclick="tab('reports')">REPORTS</button>
+  </nav>
+ </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-5">
+ <section id="v-stock">
+  <div class="flex justify-between items-center mb-4">
+   <p class="text-slate-400 text-sm"><b class="text-red-400">Left − = sold</b> (stock down, added to bill) · <b class="text-emerald-400">Right + = new stock</b> · hold for boxes</p>
+  </div>
+  <div id="grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+ </section>
+ <section id="v-add" class="hidden">
+  <h2 class="text-lg font-black mb-1">Add Many Items</h2><p class="text-slate-400 text-sm mb-4">Fill one row per product, then save all together.</p>
+  <div id="bulk" class="space-y-3"></div>
+  <div class="grid grid-cols-2 gap-2 mt-4"><button onclick="addRow()" class="btn bg-[#1c2638]">+ ANOTHER ROW</button><button onclick="saveBulk()" class="btn bg-emerald-500 text-[#060911]">SAVE ALL ITEMS</button></div>
+ </section>
+ <section id="v-history" class="hidden">
+  <div class="flex gap-2 mb-4 overflow-x-auto" id="hf"></div>
+  <div id="hist" class="space-y-3"></div>
+ </section>
+ <section id="v-bills" class="hidden">
+  <div class="flex justify-between items-center mb-4">
+   <h2 class="text-lg font-black">Invoices</h2>
+   <button id="pt" onclick="toggleProfit()" class="pill"></button>
+  </div>
+  <div id="bills" class="space-y-3"></div>
+ </section>
+ <section id="v-reports" class="hidden space-y-4">
+  <div class="grid grid-cols-2 gap-3" id="kpi"></div>
+  <div class="card rounded-2xl p-4"><h3 class="font-black mb-3">7-Day Revenue vs Net Profit</h3><canvas id="chart" class="w-full" height="220"></canvas></div>
+  <div class="card rounded-2xl p-4"><h3 class="font-black mb-3">Low-Stock & Expiry Radar</h3><div id="radar" class="space-y-2"></div></div>
+ </section>
+</main>
+
+<!-- cart bar -->
+<div id="cartBar" class="hidden fixed bottom-4 inset-x-4 z-30 max-w-3xl mx-auto">
+ <button onclick="openCart()" class="w-full btn bg-emerald-500 text-[#060911] flex justify-between text-lg shadow-2xl"><span id="cartN"></span><span id="cartT"></span></button>
+</div>
+
+<div id="ov" class="hidden fixed inset-0 bg-black/70 z-40" onclick="closeSheet()"></div>
+<div id="sheet" class="sheet fixed bottom-0 inset-x-0 z-50 max-w-2xl mx-auto card rounded-t-3xl p-5 max-h-[88vh] overflow-y-auto"></div>
+<div id="toasts" class="fixed top-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const K='bolstock_v1';
+const SENDER='Axetune Stock Alerts (+91 9032310887)';
+let S=JSON.parse(localStorage.getItem(K)||'null')||{
+ products:[
+  {id:'OIL01',name:'Cooking Oil 1L',emoji:'🛢️',ppb:12,total:50,buy:120,sell:145,expiry:'',img:''},
+  {id:'DAL01',name:'Toor Dal 1kg',emoji:'🫘',ppb:10,total:47,buy:110,sell:135,expiry:'',img:''},
+  {id:'LED01',name:'LED Bulb 9W',emoji:'💡',ppb:20,total:15,buy:45,sell:80,expiry:'',img:''},
+  {id:'MLK01',name:'Milk Packet 500ml',emoji:'🥛',ppb:24,total:30,buy:24,sell:28,expiry:new Date(Date.now()+2*864e5).toISOString().slice(0,10),img:''},
+  {id:'DET01',name:'Detergent Pack 1kg',emoji:'🧼',ppb:15,total:64,buy:85,sell:110,expiry:'',img:''},
+  {id:'TAP01',name:'Packing Tape',emoji:'📦',ppb:36,total:8,buy:18,sell:35,expiry:'',img:''}
+ ],bills:[],logs:[],mode:'direct',cart:{},showProfit:false,inv:1000,gh:{token:'',repo:'',owner:''},hFilter:'all'};
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const P=id=>S.products.find(p=>p.id===id);
+const fmt=(t,b)=>{b=b||1;const n=t<0?'-':'';t=Math.abs(t);return `${n}${Math.floor(t/b)} Boxes + ${t%b} Pcs`};
+const money=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,c='bg-white text-[#060911]'){const d=document.createElement('div');d.className=`${c} px-5 py-3 rounded-xl font-bold shadow-2xl`;d.textContent=m;$('#toasts').append(d);setTimeout(()=>d.remove(),2400)}
+const buzz=n=>navigator.vibrate&&navigator.vibrate(n);
+
+// ---- immutable log
+function log(p,delta,type,note){const before=p.total;p.total+=delta;
+ S.logs.unshift(Object.freeze({t:Date.now(),id:p.id,name:p.name,delta,type,note,before:fmt(before,p.ppb),after:fmt(p.total,p.ppb)}));save()}
+// type: direct | sale | restock | void
+
+function setMode(m){S.mode=m;save();render()}
+function tab(t){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['stock','add','history','bills','reports'].forEach(v=>$('#v-'+v).classList.toggle('hidden',v!==t));if(t==='add'&&!$('#bulk').children.length){addRow();addRow();addRow()}if(t==='history')renderHist();if(t==='bills')renderBills();if(t==='reports')renderReports()}
+
+// ---- grid
+function render(){
+ const q=$('#cmd').value.trim().toLowerCase();const isCmd=/^(add|plus|minus|less|remove|restock|bill|sell)\b/.test(q);
+ const list=S.products.filter(p=>!q||isCmd||p.name.toLowerCase().includes(q)||p.id.toLowerCase().includes(q));
+ $('#grid').innerHTML=list.map(p=>{const low=p.total<p.ppb;const inCart=S.cart[p.id]||0;
+  return `<div class="card rounded-3xl overflow-hidden relative select-none" id="c-${p.id}">
+   <div class="p-5 pb-3 flex gap-4 items-center">
+    <div class="w-16 h-16 rounded-2xl bg-[#060911] flex items-center justify-center text-4xl overflow-hidden shrink-0">${p.img?`<img src="${esc(p.img)}" class="w-full h-full object-cover" onerror="this.replaceWith(document.createTextNode('${p.emoji}'))">`:p.emoji}</div>
+    <div class="min-w-0"><div class="font-black text-lg leading-tight truncate">${esc(p.name)}</div>
+    <div class="text-xs text-slate-400 mono">${p.id} · ${p.ppb}/box · ${money(p.sell)}</div>
+    ${low?'<span class="text-[11px] font-black text-red-400">LOW STOCK</span>':''}${inCart?` <span class="text-[11px] font-black text-amber-300">IN BILL: ${inCart}</span>`:''}</div>
+   </div>
+   <div class="px-5 pb-2"><div class="text-2xl font-black mono ${low?'text-red-400':''}">${fmt(p.total,p.ppb)}</div><div class="text-xs text-slate-500">${p.total} pieces total</div></div>
+   <div class="grid grid-cols-2 border-t border-[#1c2638] h-24">
+    <div class="zone flex items-center justify-center text-5xl font-black text-red-400 border-r border-[#1c2638] cursor-pointer" data-z="-1" data-id="${p.id}">−</div>
+    <div class="zone flex items-center justify-center text-5xl font-black text-emerald-400 cursor-pointer" data-z="1" data-id="${p.id}">+</div>
+   </div>
+   <button onclick="openBox('${p.id}')" class="w-full py-3 text-xs font-black tracking-widest bg-[#111a2b] text-slate-300">📦 BOXES / EDIT</button>
+  </div>`}).join('')||'<p class="text-slate-500">No items match.</p>';
+ bindZones();renderCart();
+}
+function bindZones(){document.querySelectorAll('.zone').forEach(z=>{let tm,lp=false;
+ const start=()=>{lp=false;tm=setTimeout(()=>{lp=true;buzz(40);openBox(z.dataset.id)},500)};
+ const cancel=()=>clearTimeout(tm);
+ z.addEventListener('pointerdown',start);z.addEventListener('pointerleave',cancel);z.addEventListener('pointercancel',cancel);
+ z.addEventListener('pointerup',e=>{cancel();if(!lp)tap(z.dataset.id,+z.dataset.z,z)});
+ z.addEventListener('contextmenu',e=>e.preventDefault())})}
+function badge(el,txt,col){const r=el.getBoundingClientRect();const b=document.createElement('div');b.className='badge '+col;b.style.left=(r.left+r.width/2-40)+'px';b.style.top=(r.top+window.scrollY+10)+'px';b.style.position='absolute';b.textContent=txt;document.body.append(b);setTimeout(()=>b.remove(),900)}
+function tap(id,d,el){const p=P(id);
+ if(d<0&&p.total<=0){toast('No stock left','bg-red-500 text-white');return}
+ const wasLow=p.total<p.ppb;
+ log(p,d,d>0?'restock':'sale',d>0?'Tap +1 (new stock)':'Tap −1 sold');
+ if(d<0)S.cart[id]=(S.cart[id]||0)+1;save();buzz(d>0?20:[20,30,20]);
+ render();const z=document.querySelector(`#c-${id} [data-z="${d}"]`);z.classList.add(d>0?'flash-g':'flash-r');badge(z,d>0?'+1 STOCK':'-1 STOCK',d>0?'text-emerald-300':'text-red-300');
+ if(d<0&&!wasLow&&p.total<p.ppb)lowAlert(p)}
+const OWNER='919032310887';
+function lowMsg(p){return `⚠️ *LOW STOCK ALERT*\nFrom: ${SENDER}\n\n${p.emoji} *${p.name}* is low!\nLeft: ${fmt(p.total,p.ppb)} (${p.total} pcs)\nPlease reorder.`}
+function lowAlert(p){buzz([80,50,80]);S.lowQ=[...new Set([...(S.lowQ||[]),p.id])];save();renderLow()}
+function renderLow(){const q=(S.lowQ||[]).map(P).filter(Boolean);const b=$('#lowBar');b.classList.toggle('hidden',!q.length);
+ b.innerHTML=q.map(p=>`<div class="flex items-center justify-between gap-2 bg-red-500/15 border border-red-500/40 rounded-2xl p-3 mb-2"><div class="text-sm"><b class="text-red-300">⚠️ ${esc(p.name)} is LOW</b><div class="text-xs text-slate-300">${fmt(p.total,p.ppb)}</div></div><div class="flex gap-2"><button onclick="sendLow('${p.id}')" class="btn !py-2 bg-emerald-500 text-[#060911] text-sm">📲 Send to WhatsApp</button><button onclick="dropLow('${p.id}')" class="text-slate-400 px-2">✕</button></div></div>`).join('')}
+function sendLow(id){open(waURL(OWNER,lowMsg(P(id))),'_blank');dropLow(id)}
+function dropLow(id){S.lowQ=(S.lowQ||[]).filter(x=>x!==id);save();renderLow()}
+// ---- sheets
+function sheet(h){$('#sheet').innerHTML=h;$('#ov').classList.remove('hidden');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
+function closeSheet(){$('#sheet').classList.remove('open');$('#ov').classList.add('hidden')}
+const head=t=>`<div class="flex justify-between items-center mb-4"><h2 class="text-xl font-black">${t}</h2><button onclick="closeSheet()" class="text-2xl text-slate-400 px-2">✕</button></div>`;
+
+function openBox(id){const p=P(id);sheet(head(p.emoji+' '+esc(p.name))+`
+ <div class="text-3xl font-black mono mb-4">${fmt(p.total,p.ppb)}</div>
+ <div class="grid grid-cols-3 gap-2 mb-5">
+  <button onclick="boxes('${id}',-1)" class="btn bg-red-500/20 text-red-300">−1 Box</button>
+  <button onclick="boxes('${id}',1)" class="btn bg-emerald-500/20 text-emerald-300">+1 Box</button>
+  <button onclick="boxes('${id}',5)" class="btn bg-emerald-500 text-[#060911]">+5 Boxes</button>
+ </div>
+ <div class="grid grid-cols-2 gap-3 text-sm">
+  <label>Pieces / Box<input id="e-ppb" type="number" min="1" value="${p.ppb}"></label>
+  <label>Expiry<input id="e-exp" type="date" value="${p.expiry}"></label>
+  <label>Buy Price<input id="e-buy" type="number" value="${p.buy}"></label>
+  <label>Sell Price<input id="e-sell" type="number" value="${p.sell}"></label>
+  <label class="col-span-2">Name<input id="e-name" value="${esc(p.name)}"></label>
+  <label class="col-span-2">Photo URL<input id="e-img" value="${esc(p.img)}" placeholder="https://..."></label>
+ </div>
+ <div class="grid grid-cols-2 gap-2 mt-5"><button onclick="delItem('${id}')" class="btn bg-[#1c2638] text-red-300">Delete</button><button onclick="saveEdit('${id}')" class="btn bg-white text-[#060911]">Save</button></div>`)}
+function boxes(id,n){const p=P(id);const d=n*p.ppb;if(p.total+d<0){toast('Not enough stock','bg-red-500 text-white');return}
+ const wl=p.total<p.ppb;log(p,d,d>0?'restock':'direct',`${n>0?'+':''}${n} Box`);if(d<0&&!wl&&p.total<p.ppb)lowAlert(p);buzz(30);toast(`${n>0?'+':''}${n} Box → ${fmt(p.total,p.ppb)}`,n>0?'bg-emerald-500 text-[#060911]':'bg-red-500 text-white');openBox(id);render()}
+function saveEdit(id){const p=P(id);p.ppb=Math.max(1,+$('#e-ppb').value||1);p.expiry=$('#e-exp').value;p.buy=+$('#e-buy').value||0;p.sell=+$('#e-sell').value||0;p.name=$('#e-name').value.trim()||p.name;p.img=$('#e-img').value.trim();save();closeSheet();render();toast('Saved')}
+let pendingDel=null;
+function delItem(id){if(pendingDel!==id){pendingDel=id;toast('Tap Delete again to confirm','bg-amber-400 text-[#060911]');setTimeout(()=>pendingDel=null,3000);return}
+ S.products=S.products.filter(p=>p.id!==id);delete S.cart[id];save();closeSheet();render();toast('Item deleted')}
+
+const EMO=['🛢️','🫘','💡','🥛','🧼','📦','🍚','🧂','🍪','🧴','💊','🔩','🔌','🔋','✏️','📓','🥤','🍫','🧻','🪛'];
+function openAdd(){sheet(head('+ ADD ITEM')+`
+ <div class="flex flex-wrap gap-2 mb-4" id="emo">${EMO.map((e,i)=>`<button onclick="pickE(this)" class="text-2xl w-12 h-12 rounded-xl bg-[#060911] ${i?'':'ring-2 ring-emerald-400'}">${e}</button>`).join('')}</div>
+ <div class="grid grid-cols-2 gap-3 text-sm">
+  <label class="col-span-2">Name<input id="a-name" placeholder="e.g. Basmati Rice 5kg"></label>
+  <label>SKU ID<input id="a-id" placeholder="auto"></label>
+  <label>Pieces / Box<input id="a-ppb" type="number" value="10"></label>
+  <label>Opening Boxes<input id="a-box" type="number" value="0"></label>
+  <label>Loose Pcs<input id="a-pcs" type="number" value="0"></label>
+  <label>Buy Price<input id="a-buy" type="number" value="0"></label>
+  <label>Sell Price<input id="a-sell" type="number" value="0"></label>
+  <label>Expiry<input id="a-exp" type="date"></label>
+  <label>Photo URL<input id="a-img" placeholder="optional"></label>
+ </div><button onclick="addItem()" class="btn w-full mt-5 bg-emerald-500 text-[#060911]">ADD TO SHELF</button>`)}
+let pickedE=EMO[0];function pickE(b){pickedE=b.textContent;document.querySelectorAll('#emo button').forEach(x=>x.classList.remove('ring-2','ring-emerald-400'));b.classList.add('ring-2','ring-emerald-400')}
+function addItem(){const name=$('#a-name').value.trim();if(!name){toast('Enter a name','bg-red-500 text-white');return}
+ let id=($('#a-id').value.trim()||name.replace(/[^a-z]/gi,'').slice(0,3).toUpperCase()+String(S.products.length+1).padStart(2,'0')).toUpperCase();
+ if(P(id))id+=Date.now()%100;const ppb=Math.max(1,+$('#a-ppb').value||1);
+ const p={id,name,emoji:pickedE,ppb,total:0,buy:+$('#a-buy').value||0,sell:+$('#a-sell').value||0,expiry:$('#a-exp').value,img:$('#a-img').value.trim()};
+ S.products.push(p);const open=(+$('#a-box').value||0)*ppb+(+$('#a-pcs').value||0);if(open)log(p,open,'restock','Opening stock');save();closeSheet();render();toast('Item added','bg-emerald-500 text-[#060911]')}
+
+function addRow(){const d=document.createElement('div');d.className='card rounded-2xl p-4 grid grid-cols-2 md:grid-cols-4 gap-2 text-sm brow';
+ d.innerHTML=`<label class="col-span-2">Name<input class="b-name" placeholder="e.g. Sugar 1kg"></label><label>Emoji<select class="b-emo">${EMO.map(e=>`<option>${e}</option>`).join('')}</select></label><label>Pcs / Box<input class="b-ppb" type="number" value="10"></label>
+ <label>Boxes<input class="b-box" type="number" value="0"></label><label>Loose Pcs<input class="b-pcs" type="number" value="0"></label><label>Buy ₹<input class="b-buy" type="number" value="0"></label><label>Sell ₹<input class="b-sell" type="number" value="0"></label>`;$('#bulk').append(d)}
+function saveBulk(){let n=0;document.querySelectorAll('.brow').forEach(r=>{const g=c=>r.querySelector(c).value;const name=g('.b-name').trim();if(!name)return;
+ let id=name.replace(/[^a-z]/gi,'').slice(0,3).toUpperCase()+String(S.products.length+1).padStart(2,'0');while(P(id))id+='X';const ppb=Math.max(1,+g('.b-ppb')||1);
+ const p={id,name,emoji:g('.b-emo'),ppb,total:0,buy:+g('.b-buy')||0,sell:+g('.b-sell')||0,expiry:'',img:''};S.products.push(p);const o=(+g('.b-box')||0)*ppb+(+g('.b-pcs')||0);if(o)log(p,o,'restock','Opening stock');n++});
+ if(!n){toast('Type at least one name','bg-red-500 text-white');return}save();$('#bulk').innerHTML='';addRow();render();toast(n+' items added','bg-emerald-500 text-[#060911]');tab('stock')}
+// ---- cart & bills
+function cartTotals(){let rev=0,cost=0,n=0;for(const[id,q]of Object.entries(S.cart)){const p=P(id);if(!p)continue;rev+=p.sell*q;cost+=p.buy*q;n+=q}return{rev,cost,n}}
+function renderCart(){const t=cartTotals();$('#cartBar').classList.toggle('hidden',!t.n);$('#cartN').textContent=`🧾 ${t.n} pcs in bill`;$('#cartT').textContent=money(t.rev)+' →'}
+function openCart(){const t=cartTotals();sheet(head('Running Bill #INV-'+(S.inv+1))+'<p class="text-xs text-slate-400 mb-2">Stock is already updated. Make a bill only if the customer wants one.</p>'+
+ Object.entries(S.cart).map(([id,q])=>{const p=P(id);return `<div class="flex justify-between items-center py-3 border-b border-[#1c2638]"><div><div class="font-bold">${p.emoji} ${esc(p.name)}</div><div class="text-xs text-slate-400">${q} × ${money(p.sell)} · ${fmt(q,p.ppb)}</div></div><div class="flex items-center gap-2"><button onclick="cq('${id}',-1)" class="w-10 h-10 rounded-xl bg-[#1c2638] text-xl">−</button><b class="w-8 text-center">${q}</b><button onclick="cq('${id}',1)" class="w-10 h-10 rounded-xl bg-[#1c2638] text-xl">+</button></div></div>`}).join('')+
+ `<input id="custN" class="mt-4" placeholder="Customer name (optional)"><input id="custP" class="mt-2" placeholder="Customer WhatsApp (optional)" inputmode="tel">
+ <div class="flex justify-between text-2xl font-black my-4"><span>TOTAL</span><span>${money(t.rev)}</span></div>
+ <div class="grid grid-cols-2 gap-2"><button onclick="S.cart={};save();closeSheet();render();toast('Kept as walk-in sale')" class="btn bg-[#1c2638]">NO BILL NEEDED</button><button onclick="makeBill()" class="btn bg-emerald-500 text-[#060911]">MAKE BILL 📸</button></div>`)}
+function cq(id,d){const p=P(id);if(d>0&&p.total<=0){toast('Not enough stock','bg-red-500 text-white');return}const c=(S.cart[id]||0)+d;log(p,-d,d>0?'sale':'void',d>0?'Added to bill':'Removed from bill (stock back)');if(c<=0)delete S.cart[id];else S.cart[id]=c;save();render();if(Object.keys(S.cart).length)openCart();else closeSheet()}
+function makeBill(){const items=[];for(const[id,q]of Object.entries(S.cart)){const p=P(id);if(!p)continue;items.push({id,name:p.name,q,sell:p.sell,buy:p.buy,ppb:p.ppb})}
+ S.inv++;const no='INV-'+S.inv;
+ const rev=items.reduce((a,i)=>a+i.q*i.sell,0),cost=items.reduce((a,i)=>a+i.q*i.buy,0);
+ const b={no,t:Date.now(),items,rev,profit:rev-cost,cust:$('#custN').value.trim(),phone:$('#custP').value.trim(),void:false,stockRestored:false};
+ S.bills.unshift(b);S.cart={};save();closeSheet();render();toast('#'+no+' created','bg-emerald-500 text-[#060911]');showBill(no)}
+function receipt(b){return `*BOLSTOCK // OS — #${b.no}*\n${new Date(b.t).toLocaleString('en-IN')}${b.cust?'\nCustomer: '+b.cust:''}\n------------------------\n`+b.items.map(i=>`${i.name}\n  ${i.q} × ${money(i.sell)} = ${money(i.q*i.sell)}`).join('\n')+`\n------------------------\n*TOTAL: ${money(b.rev)}*${b.void?'\n❌ VOID':''}\nThank you! 🙏`}
+function showBill(no){const b=S.bills.find(x=>x.no===no);sheet(head('#'+b.no)+`<pre class="mono text-sm whitespace-pre-wrap bg-[#060911] p-4 rounded-xl">${esc(receipt(b))}</pre>
+ <img id="billImg" class="w-full rounded-xl mt-3 bg-white">
+ <div class="grid grid-cols-2 gap-2 mt-3"><button onclick="shareImg('${no}')" class="btn bg-white text-[#060911]">📸 Share Photo</button><a id="billDl" download="${no}.png" class="btn bg-[#1c2638] text-center">⬇ Save Photo</a></div>
+ <div class="grid grid-cols-2 gap-2 mt-2"><button onclick="sendBill('${no}')" class="btn bg-emerald-600">📲 WhatsApp</button>${b.void?'<div class="btn bg-[#1c2638] text-center text-red-300">VOID</div>':`<button onclick="cancelBill('${no}')" class="btn bg-red-500/20 text-red-300">CANCEL BILL</button>`}</div>`);const u=billPNG(b);$('#billImg').src=u;$('#billDl').href=u;
+ $('#sheet pre').classList.add('hidden')}
+function billPNG(b){const W=600,L=34,H=300+b.items.length*L*1.6;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#060911';x.font='900 32px system-ui';x.textAlign='center';x.fillText('BOLSTOCK // OS',W/2,55);
+ x.font='16px system-ui';x.fillStyle='#475569';x.fillText('#'+b.no+'  ·  '+new Date(b.t).toLocaleString('en-IN'),W/2,85);if(b.cust)x.fillText('Customer: '+b.cust,W/2,108);
+ x.textAlign='left';let y=145;x.strokeStyle='#cbd5e1';x.setLineDash([6,4]);x.beginPath();x.moveTo(30,y-15);x.lineTo(W-30,y-15);x.stroke();
+ b.items.forEach(i=>{x.fillStyle='#060911';x.font='700 20px system-ui';x.fillText(i.name,30,y+8);x.font='16px system-ui';x.fillStyle='#475569';x.fillText(i.q+' × ₹'+i.sell,30,y+32);x.textAlign='right';x.fillStyle='#060911';x.font='700 20px system-ui';x.fillText(money(i.q*i.sell),W-30,y+20);x.textAlign='left';y+=L*1.6});
+ x.beginPath();x.moveTo(30,y);x.lineTo(W-30,y);x.stroke();x.font='900 28px system-ui';x.fillText('TOTAL',30,y+45);x.textAlign='right';x.fillText(money(b.rev),W-30,y+45);
+ x.textAlign='center';x.font='16px system-ui';x.fillStyle=b.void?'#dc2626':'#475569';x.fillText(b.void?'VOID // STOCK RESTORED':'Thank you! 🙏',W/2,y+85);return c.toDataURL('image/png')}
+async function shareImg(no){const b=S.bills.find(x=>x.no===no);const blob=await (await fetch(billPNG(b))).blob();const f=new File([blob],no+'.png',{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Bill #'+no})}catch{}}else{$('#billDl').click();toast('Photo saved — attach it in WhatsApp')}}
+function sendBill(no){const b=S.bills.find(x=>x.no===no);open(waURL(b.phone,receipt(b)),'_blank')}
+let pendingVoid=null;
+function cancelBill(no){const b=S.bills.find(x=>x.no===no);if(b.stockRestored){toast('Already restored','bg-amber-400 text-[#060911]');return}
+ if(pendingVoid!==no){pendingVoid=no;toast('Tap CANCEL BILL again to confirm','bg-amber-400 text-[#060911]');setTimeout(()=>pendingVoid=null,3000);return}
+ b.stockRestored=true;b.void=true;b.items.forEach(i=>{const p=P(i.id);if(p)log(p,i.q,'void','Void #'+no+' rollback ('+fmt(i.q,p.ppb)+')')});save();closeSheet();render();renderBills();toast('VOID // STOCK RESTORED','bg-emerald-500 text-[#060911]')}
+function toggleProfit(){S.showProfit=!S.showProfit;save();renderBills()}
+function renderBills(){$('#pt').textContent='PROFIT: '+(S.showProfit?'VISIBLE':'HIDDEN');$('#pt').classList.toggle('on',S.showProfit);
+ $('#bills').innerHTML=S.bills.map(b=>`<button onclick="showBill('${b.no}')" class="card rounded-2xl p-4 w-full text-left flex justify-between items-center ${b.void?'opacity-60':''}"><div><div class="font-black mono">#${b.no}</div><div class="text-xs text-slate-400">${new Date(b.t).toLocaleString('en-IN')} · ${b.items.length} items${b.cust?' · '+esc(b.cust):''}</div>${b.void?'<div class="text-xs font-black text-red-400 mt-1">VOID // STOCK RESTORED</div>':''}</div><div class="text-right"><div class="text-xl font-black ${b.void?'line-through':''}">${money(b.rev)}</div>${S.showProfit?`<div class="text-xs text-emerald-400">Profit ${money(b.profit)}</div>`:''}</div></button>`).join('')||'<p class="text-slate-500">No bills yet. Switch to 🧾 MAKE BILL and tap items.</p>'}
+
+// ---- history
+const HF={all:'ALL',direct:'DIRECT EDITS',sale:'SALES / BILLS',restock:'RESTOCKS'};
+const BADGE={direct:'bg-red-500/20 text-red-300',sale:'bg-amber-400/20 text-amber-300',restock:'bg-emerald-500/20 text-emerald-300',void:'bg-sky-500/20 text-sky-300',voice:'bg-violet-500/20 text-violet-300'};
+function renderHist(){$('#hf').innerHTML=Object.entries(HF).map(([k,v])=>`<button class="pill ${S.hFilter===k?'on':''}" onclick="S.hFilter='${k}';save();renderHist()">${v}</button>`).join('');
+ const L=S.logs.filter(l=>S.hFilter==='all'||l.type===S.hFilter||(S.hFilter==='sale'&&l.type==='void'));
+ $('#hist').innerHTML=L.slice(0,300).map(l=>`<div class="card rounded-2xl p-4"><div class="flex justify-between items-center"><span class="text-[11px] font-black px-2 py-1 rounded-md ${BADGE[l.type]}">${l.type.toUpperCase()}</span><span class="text-xs text-slate-500">${new Date(l.t).toLocaleString('en-IN')}</span></div>
+ <div class="flex justify-between mt-2"><b>${esc(l.name)}</b><b class="mono ${l.delta>0?'text-emerald-400':'text-red-400'}">${l.delta>0?'+':''}${l.delta} pcs</b></div>
+ <div class="text-xs text-slate-400 mono mt-1">${l.before} → ${l.after}</div><div class="text-xs text-slate-500">${esc(l.note)}</div></div>`).join('')||'<p class="text-slate-500">No entries.</p>'}
+
+// ---- commands
+const NUMW={one:1,ek:1,two:2,do:2,three:3,teen:3,four:4,char:4,five:5,paanch:5,panch:5,six:6,chhe:6,seven:7,saat:7,eight:8,aath:8,nine:9,nau:9,ten:10,das:10};
+function runCmd(raw){let s=raw.toLowerCase().trim();if(!s)return;
+ Object.entries(NUMW).forEach(([w,n])=>s=s.replace(new RegExp('\\b'+w+'\\b','g'),n));
+ const m=s.match(/^(add|plus|jodo|minus|less|remove|kam|nikalo|restock|bill|sell|becho)\s+(\d+)?\s*(box|boxes|dabba|peti|pcs|pieces|piece)?\s*(.+)$/);
+ if(!m){render();return}
+ const verb=m[1],n=+(m[2]||1),isBox=/box|dabba|peti/.test(m[3]||''),q=m[4].replace(/\b(of|ka|ki|ke)\b/g,'').trim();
+ const p=S.products.find(p=>p.name.toLowerCase().includes(q)||p.id.toLowerCase()===q)||S.products.find(p=>q.split(/\s+/).some(w=>w.length>2&&p.name.toLowerCase().includes(w)));
+ if(!p){toast('No item matches "'+q+'"','bg-red-500 text-white');return}
+ const pcs=isBox?n*p.ppb:n;
+ {const d=/minus|less|remove|kam|nikalo|bill|sell|becho/.test(verb)?-pcs:pcs;if(p.total+d<0){toast('Not enough stock','bg-red-500 text-white');return}
+  const wasLow=p.total<p.ppb;log(p,d,d>0?'restock':'sale','Voice/Cmd: "'+raw+'"');if(d<0){S.cart[p.id]=(S.cart[p.id]||0)+pcs;save();if(!wasLow&&p.total<p.ppb)lowAlert(p)}buzz(30);toast(`${d>0?'+':''}${d} pcs ${p.name} → ${fmt(p.total,p.ppb)}`,d>0?'bg-emerald-500 text-[#060911]':'bg-red-500 text-white')}
+ $('#cmd').value='';render()}
+function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){toast('Voice not supported here','bg-red-500 text-white');return}
+ const r=new R();r.lang='en-IN';r.interimResults=false;$('#mic').classList.add('bg-red-500');r.onresult=e=>{const t=e.results[0][0].transcript;$('#cmd').value=t;runCmd(t)};r.onend=()=>$('#mic').classList.remove('bg-red-500');r.onerror=()=>toast('Did not catch that','bg-red-500 text-white');r.start();toast('Listening…')}
+
+// ---- whatsapp
+const waURL=(ph,msg)=>{ph=(ph||'').replace(/\D/g,'');if(ph.length===10)ph='91'+ph;return 'https://wa.me/'+ph+'?text='+encodeURIComponent(msg)};
+const valuation=()=>S.products.reduce((a,p)=>a+p.total*p.buy,0);
+const expSoon=p=>p.expiry&&(new Date(p.expiry)-Date.now())<7*864e5;
+function msgFor(k){const h=`📊 *BOLSTOCK // OS*\nFrom: ${SENDER}\n${new Date().toLocaleString('en-IN')}\n\n`;
+ if(k==='sheet')return h+'*LIVE STOCK SHEET*\n'+S.products.map(p=>`${p.emoji} ${p.name}: ${fmt(p.total,p.ppb)}`).join('\n')+`\n\n💰 Inventory Value (cost): ${money(valuation())}`;
+ if(k==='low'){const low=S.products.filter(p=>p.total<p.ppb),ex=S.products.filter(expSoon);return h+'⚠️ *LOW STOCK (< 1 Box)*\n'+(low.map(p=>`• ${p.name}: ${fmt(p.total,p.ppb)}`).join('\n')||'None')+'\n\n⏳ *EXPIRY RADAR (≤7 days)*\n'+(ex.map(p=>`• ${p.name}: ${p.expiry}`).join('\n')||'None')}
+ return h+'*RECENT STOCK CHANGES*\n'+(S.logs.slice(0,10).map(l=>`${new Date(l.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} ${l.name} ${l.delta>0?'+':''}${l.delta} [${l.type}] ${l.before} → ${l.after}`).join('\n')||'No changes')}
+let waK='sheet';
+function openWA(){sheet(head('WhatsApp Dispatch')+`<div class="text-xs text-slate-400 mb-3">Sender: <b class="text-emerald-400">${SENDER}</b></div>
+ <div class="flex gap-2 mb-2"><button class="pill" onclick="$('#waPh').value='+91 9032310887';waPrev()">Shop Owner</button><button class="pill" onclick="$('#waPh').value=S.supplier||'+91 ';$('#waPh').focus()">Wholesale Supplier</button></div>
+ <input id="waPh" inputmode="tel" value="+91 " oninput="fmtPh(this)">
+ <div class="grid grid-cols-3 gap-2 my-3">${[['sheet','Stock Sheet'],['low','Low & Expiry'],['log','Last 10 Log']].map(([k,v])=>`<button data-k="${k}" class="wk pill" onclick="waK='${k}';waPrev()">${v}</button>`).join('')}</div>
+ <pre id="waPv" class="mono text-xs whitespace-pre-wrap bg-[#060911] p-4 rounded-xl max-h-64 overflow-y-auto"></pre>
+ <button onclick="sendWA()" class="btn w-full mt-4 bg-emerald-500 text-[#060911]">📲 OPEN WHATSAPP</button>`);waPrev()}
+function fmtPh(i){let d=i.value.replace(/\D/g,'');if(d.startsWith('91'))d=d.slice(2);i.value='+91 '+d.slice(0,10)}
+function waPrev(){document.querySelectorAll('.wk').forEach(b=>b.classList.toggle('on',b.dataset.k===waK));$('#waPv').textContent=msgFor(waK)}
+function sendWA(){const ph=$('#waPh').value;if(ph.replace(/\D/g,'').length<12){toast('Enter a 10-digit number','bg-red-500 text-white');return}if(!ph.includes('9032310887')){S.supplier=ph;save()}open(waURL(ph,msgFor(waK)),'_blank')}
+
+// ---- reports
+function renderReports(){const valid=S.bills.filter(b=>!b.void);const rev=valid.reduce((a,b)=>a+b.rev,0),pro=valid.reduce((a,b)=>a+b.profit,0);
+ const k=[['Stock Value (cost)',money(valuation())],['Retail Value',money(S.products.reduce((a,p)=>a+p.total*p.sell,0))],['Total Revenue',money(rev)],['Net Profit',S.showProfit?money(pro):'••••']];
+ $('#kpi').innerHTML=k.map(([a,b])=>`<div class="card rounded-2xl p-4"><div class="text-xs text-slate-400">${a}</div><div class="text-2xl font-black mono mt-1">${b}</div></div>`).join('');
+ const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);return d});
+ const data=days.map(d=>{const e=+d+864e5;const bs=valid.filter(b=>b.t>=+d&&b.t<e);return[bs.reduce((a,b)=>a+b.rev,0),bs.reduce((a,b)=>a+b.profit,0)]});
+ const c=$('#chart'),dpr=devicePixelRatio||1,W=c.clientWidth,H=220;c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
+ const mx=Math.max(1,...data.flat()),bw=(W-20)/7;x.font='11px system-ui';
+ data.forEach(([r,p],i)=>{const bx=10+i*bw,h1=r/mx*(H-50),h2=p/mx*(H-50);x.fillStyle='#38bdf8';x.fillRect(bx+bw*.15,H-25-h1,bw*.3,h1);x.fillStyle='#10b981';x.fillRect(bx+bw*.5,H-25-h2,bw*.3,h2);x.fillStyle='#94a3b8';x.fillText(days[i].toLocaleDateString('en-IN',{weekday:'short'}),bx+bw*.2,H-8)});
+ x.fillStyle='#38bdf8';x.fillRect(10,6,10,10);x.fillStyle='#fff';x.fillText('Revenue',24,15);x.fillStyle='#10b981';x.fillRect(90,6,10,10);x.fillStyle='#fff';x.fillText('Net Profit',104,15);
+ const R=S.products.filter(p=>p.total<p.ppb||expSoon(p));
+ $('#radar').innerHTML=R.map(p=>`<div class="flex justify-between items-center bg-[#060911] rounded-xl p-3"><div><b>${p.emoji} ${esc(p.name)}</b><div class="text-xs ${p.total<p.ppb?'text-red-400':'text-slate-400'}">${fmt(p.total,p.ppb)}${expSoon(p)?` · <span class="text-amber-300">Exp ${p.expiry}</span>`:''}</div></div><button onclick="reorder('${p.id}')" class="btn !py-2 bg-emerald-600 text-sm">Reorder</button></div>`).join('')||'<p class="text-slate-500">All clear ✅</p>'}
+function reorder(id){const p=P(id);open(waURL(S.supplier||'',`🛒 *Reorder Request*\nFrom: ${SENDER}\n\nPlease send: ${p.name}\nQty: 5 Boxes (${5*p.ppb} pcs)\nCurrent stock: ${fmt(p.total,p.ppb)}`),'_blank')}
+
+// ---- github sync
+function openGH(){const g=S.gh;sheet(head('Cloud Sync (GitHub)')+`<div class="space-y-3 text-sm">
+ <label>Personal Access Token (repo scope)<input id="g-tok" type="password" value="${esc(g.token)}"></label>
+ <div class="grid grid-cols-2 gap-3"><label>Owner<input id="g-own" value="${esc(g.owner)}"></label><label>Repo<input id="g-repo" value="${esc(g.repo||'bolstock-data')}"></label></div>
+ <button onclick="ghCreate()" class="btn w-full bg-[#1c2638]">1-Click Create Private Repo</button>
+ <div class="grid grid-cols-2 gap-2"><button onclick="ghSave()" class="btn bg-emerald-500 text-[#060911]">⬆ SAVE</button><button onclick="ghLoad()" class="btn bg-sky-500 text-[#060911]">⬇ RESTORE</button></div>
+ <hr class="border-[#1c2638]"><div class="grid grid-cols-2 gap-2"><button onclick="exportJ()" class="btn bg-[#1c2638]">Export .json</button><label class="btn bg-[#1c2638] text-center cursor-pointer">Import .json<input type="file" accept=".json" class="hidden" onchange="importJ(this)"></label></div>
+ <p class="text-xs text-slate-500">Token stays on this device only.</p></div>`)}
+function ghCfg(){S.gh={token:$('#g-tok').value.trim(),owner:$('#g-own').value.trim(),repo:$('#g-repo').value.trim()};save();if(!S.gh.token||!S.gh.repo){toast('Token & repo required','bg-red-500 text-white');return null}return S.gh}
+const ghH=t=>({Authorization:'Bearer '+t,Accept:'application/vnd.github+json','Content-Type':'application/json'});
+async function ghOwner(g){if(g.owner)return g.owner;const r=await fetch('https://api.github.com/user',{headers:ghH(g.token)});const j=await r.json();g.owner=j.login;S.gh.owner=j.login;save();$('#g-own').value=j.login;return j.login}
+async function ghCreate(){const g=ghCfg();if(!g)return;try{const r=await fetch('https://api.github.com/user/repos',{method:'POST',headers:ghH(g.token),body:JSON.stringify({name:g.repo,private:true,auto_init:true,description:'BOLSTOCK // OS backup'})});const j=await r.json();
+ if(r.ok){S.gh.owner=j.owner.login;save();$('#g-own').value=j.owner.login;toast('Private repo created','bg-emerald-500 text-[#060911]')}else toast(r.status===422?'Repo already exists — ready to sync':'GitHub: '+j.message,r.status===422?'bg-amber-400 text-[#060911]':'bg-red-500 text-white')}catch(e){toast('Network error','bg-red-500 text-white')}}
+const payload=()=>JSON.stringify({products:S.products,bills:S.bills,stockLogs:S.logs,inv:S.inv,savedAt:new Date().toISOString()},null,1);
+async function ghSave(){const g=ghCfg();if(!g)return;try{const o=await ghOwner(g);const u=`https://api.github.com/repos/${o}/${g.repo}/contents/bolstock.json`;
+ let sha;const cur=await fetch(u,{headers:ghH(g.token)});if(cur.ok)sha=(await cur.json()).sha;else if(cur.status===404){const rr=await fetch(`https://api.github.com/repos/${o}/${g.repo}`,{headers:ghH(g.token)});if(rr.status===404){await ghCreate()}}
+ const r=await fetch(u,{method:'PUT',headers:ghH(g.token),body:JSON.stringify({message:'BOLSTOCK sync '+new Date().toISOString(),content:btoa(unescape(encodeURIComponent(payload()))),sha})});
+ const j=await r.json();r.ok?toast('Saved to GitHub ☁️','bg-emerald-500 text-[#060911]'):toast('GitHub: '+j.message,'bg-red-500 text-white')}catch(e){toast('Sync failed','bg-red-500 text-white')}}
+async function ghLoad(){const g=ghCfg();if(!g)return;try{const o=await ghOwner(g);const r=await fetch(`https://api.github.com/repos/${o}/${g.repo}/contents/bolstock.json`,{headers:ghH(g.token)});
+ if(!r.ok){toast(r.status===404?'No backup yet — SAVE first':'GitHub error '+r.status,'bg-red-500 text-white');return}const j=await r.json();apply(JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,''))))))}catch(e){toast('Restore failed','bg-red-500 text-white')}}
+function apply(d){if(!Array.isArray(d.products)){toast('Invalid file','bg-red-500 text-white');return}S.products=d.products;S.bills=d.bills||[];S.logs=d.stockLogs||[];S.inv=d.inv||Math.max(1000,...S.bills.map(b=>+b.no.split('-')[1]||0));S.cart={};save();closeSheet();render();toast('State restored','bg-emerald-500 text-[#060911]')}
+function exportJ(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([payload()],{type:'application/json'}));a.download='bolstock-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
+function importJ(i){const f=i.files[0];if(!f)return;f.text().then(t=>{try{apply(JSON.parse(t))}catch{toast('Invalid JSON','bg-red-500 text-white')}})}
+
+// ---- PWA manifest (inline)
+$('#mf').href=URL.createObjectURL(new Blob([JSON.stringify({name:'BOLSTOCK // OS',short_name:'BOLSTOCK',display:'standalone',background_color:'#060911',theme_color:'#060911',start_url:location.href,icons:[{src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#060911"/><text x="50%" y="62%" font-size="300" text-anchor="middle" fill="#10b981" font-family="sans-serif" font-weight="900">B</text></svg>'),sizes:'512x512',type:'image/svg+xml'}]})],{type:'application/json'}));
+render();renderLow();
+</script>
+</body>
+</html>
